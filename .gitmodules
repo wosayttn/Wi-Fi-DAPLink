@@ -1,0 +1,9 @@
+[submodule "usbip-win2"]
+	path = usbip-win2
+	url = https://github.com/vadimgrn/usbip-win2.git
+[submodule "wireless-esp8266-dap"]
+	path = wireless-esp8266-dap
+	url = https://github.com/wosayttn/wireless-esp8266-dap.git
+[submodule "elaphureLink"]
+	path = elaphureLink
+	url = https://github.com/wosayttn/elaphureLink.git

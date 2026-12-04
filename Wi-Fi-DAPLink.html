@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YD-ESP32S3 無線 CMSIS-DAP 使用手冊</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --ok: #16a34a;
+      --ok-soft: #f0fdf4;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 14px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    /* Header */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      letter-spacing: 0.3px;
+    }
+    .hero p {
+      margin: 0 0 18px;
+      color: #cbd5e1;
+      font-size: 0.96rem;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.13);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .badge.ok {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(74, 222, 128, 0.45);
+      color: #dcfce7;
+    }
+
+    /* Tabs Navigation */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+    }
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+    }
+    .tab-badge {
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.15);
+      color: #15803d;
+    }
+    .tab-btn.active .tab-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.18s ease;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Steps grid */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 12px;
+    }
+    .step-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .step-box .title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .step-box p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Tables */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    tr:last-child td { border-bottom: none; }
+    .pin {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+    }
+    .pin.pwr {
+      background: #fef2f2;
+      color: #dc2626;
+    }
+    .pin.gnd {
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .pin.rst {
+      background: #fff7ed;
+      color: #c2410c;
+    }
+    .pin.uart {
+      background: #f0fdfa;
+      color: #0f766e;
+    }
+
+    /* Visual Board Pinout */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.swd { background: #2563eb; }
+    .dot.rst { background: #ea580c; }
+    .dot.vcc { background: #dc2626; }
+    .dot.gnd { background: #334155; }
+    .dot.uart { background: #0d9488; }
+    .dot.jtag { background: #7c3aed; }
+    .dot.nc { background: #94a3b8; }
+
+    .board-diagram {
+      overflow-x: auto;
+      padding: 16px 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .board-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) 170px minmax(220px, 1fr);
+      gap: 0;
+      align-items: stretch;
+      min-width: 630px;
+      margin: 0 auto;
+    }
+    .pin-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pin-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .pin-col.left .pin-row { justify-content: flex-end; }
+    .pin-col.right .pin-row { justify-content: flex-start; }
+
+    .pnum {
+      color: #94a3b8;
+      font-size: 0.72rem;
+      min-width: 18px;
+      text-align: center;
+    }
+    .psilk {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 5px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+    .ptag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ptag.muted {
+      font-weight: 500;
+      color: #64748b;
+      background: transparent;
+      padding: 0 2px;
+    }
+    .pin-row.hl-swd .psilk { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+    .pin-row.hl-swd .ptag { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+
+    .pin-row.hl-rst .psilk { background: #ea580c; color: #fff; border-color: #c2410c; }
+    .pin-row.hl-rst .ptag { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+
+    .pin-row.hl-vcc .psilk { background: #dc2626; color: #fff; border-color: #b91c1c; }
+    .pin-row.hl-vcc .ptag { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+    .pin-row.hl-gnd .psilk { background: #334155; color: #fff; border-color: #1e293b; }
+    .pin-row.hl-gnd .ptag { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; }
+
+    .pin-row.hl-jtag .psilk { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+    .pin-row.hl-jtag .ptag { background: #f3e8ff; color: #6d28d9; border: 1px solid #d8b4fe; }
+
+    .pin-row.hl-uart .psilk { background: #0d9488; color: #fff; border-color: #0f766e; }
+    .pin-row.hl-uart .ptag { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
+
+    .pin-row.hl-nc .psilk { background: #f1f5f9; color: #94a3b8; border-style: dashed; }
+    .pin-row.hl-nc .ptag { color: #94a3b8; font-weight: 500; }
+
+    .pcb {
+      margin: 0 10px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border-radius: 10px;
+      border: 2px solid #334155;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 8px 6px;
+      position: relative;
+    }
+    .pcb-antenna {
+      width: 112px;
+      height: 36px;
+      margin-top: -14px;
+      border: 1.5px solid #475569;
+      border-radius: 6px 6px 2px 2px;
+      background: #1e293b repeating-linear-gradient(90deg, rgba(250,204,21,0.22) 0 6px, transparent 6px 12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      color: #fde047;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .pcb-shield {
+      width: 116px;
+      height: 175px;
+      margin-top: 2px;
+      background: linear-gradient(145deg, #cbd5e1, #94a3b8);
+      color: #0f172a;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+    .pcb-mid {
+      width: 100%;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      padding: 10px 4px;
+      gap: 10px;
+    }
+    .pcb-mid-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .pcb-label {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-align: left;
+      line-height: 1.4;
+    }
+    .pcb-btns-vert {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+    .pcb-btn {
+      width: 48px;
+      text-align: center;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 6px 2px;
+      border-radius: 5px;
+      background: #334155;
+      color: #f8fafc;
+      border: 1.5px solid #94a3b8;
+      box-shadow: inset 0 0 0 2px #1e293b;
+    }
+    .pcb-chips {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px;
+    }
+    .pcb-led2812 {
+      width: 38px;
+      height: 38px;
+      border-radius: 5px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.64rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .pcb-ic {
+      width: 44px;
+      height: 44px;
+      border-radius: 4px;
+      background: #020617;
+      color: #e2e8f0;
+      border: 1.5px solid #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.64rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .pcb-usbs {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      gap: 12px;
+      margin-top: auto;
+      margin-bottom: -10px;
+    }
+    .pcb-usb {
+      flex: 1;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 8px 2px;
+      border-radius: 4px 4px 8px 8px;
+      background: linear-gradient(180deg, #cbd5e1, #94a3b8);
+      color: #0f172a;
+      border: 1.5px solid #e2e8f0;
+      line-height: 1.2;
+    }
+
+    details.pin-details {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 10px 14px;
+    }
+    details.pin-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--accent);
+      user-select: none;
+    }
+    details.pin-details table {
+      margin-top: 10px;
+      font-size: 0.84rem;
+    }
+    details.pin-details th, details.pin-details td {
+      padding: 6px 8px;
+    }
+
+    /* Code blocks */
+    .code-wrap {
+      position: relative;
+      margin: 10px 0 14px;
+    }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 13px 16px;
+      padding-right: 72px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.87rem;
+      line-height: 1.55;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.88em;
+      color: #1e293b;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* Callouts */
+    .note {
+      padding: 12px 15px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-top: 12px;
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+    }
+    .note.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+    .note.ok {
+      border-left-color: var(--ok);
+      background: var(--ok-soft);
+    }
+
+    ul.clean {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+    ul.clean li {
+      margin-bottom: 6px;
+      font-size: 0.93rem;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.83rem;
+      margin-top: 28px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>YD-ESP32S3 無線 CMSIS-DAP 使用手冊</h1>
+      <p>韌體已燒錄完成，支援 <strong>elaphureLink</strong>（Keil 免驅動直連）與 <strong>USB/IP</strong>（OpenOCD / pyOCD / Keil 通用）。</p>
+      <div class="badges">
+        <span class="badge ok">✓ 韌體：自編 DHCP + TCP2UART 版（ESP-IDF v6.1）</span>
+        <span class="badge">晶片：ESP32-S3（16MB Flash / 8MB PSRAM）</span>
+        <span class="badge">TCP2UART：Port 1234 / 115200 8N1</span>
+        <span class="badge">elaphureLink v1.4.0.0</span>
+        <span class="badge">usbip-win2 v0.9.8.1</span>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="手冊分頁">
+      <button class="tab-btn active" role="tab" data-tab="quickstart" aria-selected="true">1. 快速上手</button>
+      <button class="tab-btn" role="tab" data-tab="pinout" aria-selected="false">2. 接腳對照圖</button>
+      <button class="tab-btn" role="tab" data-tab="elaphure" aria-selected="false">3. elaphureLink <span class="tab-badge">Keil 推薦</span></button>
+      <button class="tab-btn" role="tab" data-tab="usbip" aria-selected="false">4. USB/IP（通用）</button>
+      <button class="tab-btn" role="tab" data-tab="uart" aria-selected="false">5. TCP2UART</button>
+      <button class="tab-btn" role="tab" data-tab="ota" aria-selected="false">6. 重編與重燒</button>
+      <button class="tab-btn" role="tab" data-tab="faq" aria-selected="false">7. 排錯速查</button>
+    </div>
+
+    <!-- 1. Quickstart -->
+    <section class="card tab-panel active" id="quickstart" role="tabpanel">
+      <h2><span class="step-num">1</span>快速上手（4 步開工）</h2>
+      <div class="steps">
+        <div class="step-box">
+          <div class="title">① 接線到目標板</div>
+          <p>SWD 只要接 <strong>左側排針 P1</strong> 的 5 條線：<code>3V3</code>、<code>11(SWDIO)</code>、<code>12(SWCLK)</code>、<code>13(nRESET)</code>、<code>G(GND)</code>。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">② 連上 2.4GHz Wi-Fi（DHCP）</div>
+          <p>板子上電後自動連到 <code>wifi_configuration.h</code> 設定的 <strong>2.4GHz Wi-Fi</strong>，由路由器自動配發 IP（同時廣播 <code>dap.local</code>）。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">③ 選一種連線方式</div>
+          <p><strong>用 Keil：</strong>直接開 <code>elaphureLink.Wpf.exe</code>（免裝 USB 驅動，最快）。<br><strong>用 OpenOCD / pyOCD：</strong>裝 <code>usbip-win2</code>。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">④ 開始燒錄除錯</div>
+          <p>連線成功後，在 IDE 選擇對應的 Debugger（elaphureLink 或 CMSIS-DAP）即可開工。</p>
+        </div>
+      </div>
+
+      <h3 style="margin:18px 0 8px;font-size:1rem;">兩種連線方式怎麼選？</h3>
+      <table>
+        <thead>
+          <tr><th>比較項目</th><th>elaphureLink（Keil 專用）</th><th>usbip-win2（通用虛擬 USB）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>適用 IDE / 工具</td><td><strong>Keil µVision (MDK)</strong></td><td>Keil、OpenOCD、pyOCD、所有支援 CMSIS-DAP 的軟體</td></tr>
+          <tr><td>是否需裝系統驅動</td><td><strong>免裝</strong>（綠色版解壓即用）</td><td>需安裝 <code>USBip-0.9.8.1-x64.exe</code>（WHLK 簽章）</td></tr>
+          <tr><td>連線穩定度 / 速度</td><td>TCP 直連，速度快、延遲低</td><td>模擬完整 USB 裝置，相容性最廣</td></tr>
+          <tr><td>下載 / 原始碼</td><td><a href="https://github.com/wosayttn/elaphureLink/releases" target="_blank">wosayttn/elaphureLink Releases</a>（<code>elaphureLink.Wpf.exe</code>）或本機 <code>elaphureLink\</code></td><td><a href="https://github.com/vadimgrn/usbip-win2/releases" target="_blank">vadimgrn/usbip-win2 Releases</a> 或本機 <code>usbip-win2\</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 2. Pinout -->
+    <section class="card tab-panel" id="pinout" role="tabpanel">
+      <h2><span class="step-num">2</span>YD-ESP32-S3 接腳對照與實體排針圖</h2>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:1rem;">SWD 模式（最常用，全在左側排針 P1）</h3>
+          <table>
+            <thead>
+              <tr><th>目標板接腳</th><th>板子絲印 / GPIO</th><th>排針位置</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>SWCLK</td><td><span class="pin">12</span> (GPIO12)</td><td>左側 P1-18（必接）</td></tr>
+              <tr><td>SWDIO</td><td><span class="pin">11</span> (GPIO11)</td><td>左側 P1-17（必接）</td></tr>
+              <tr><td>nRESET</td><td><span class="pin rst">13</span> (GPIO13)</td><td>左側 P1-19（選接）</td></tr>
+              <tr><td>VCC (TVCC)</td><td><span class="pin pwr">3V3</span></td><td>左側 P1-1 / P1-2（必接）</td></tr>
+              <tr><td>GND</td><td><span class="pin gnd">G</span></td><td>左側 P1-22 或右側 P2-1/21/22（必接）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:1rem;">JTAG 模式</h3>
+          <table>
+            <thead>
+              <tr><th>目標板接腳</th><th>板子絲印 / GPIO</th><th>排針位置</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>TCK / TMS</td><td><span class="pin">12</span> / <span class="pin">11</span></td><td>左側 P1-18 / P1-17</td></tr>
+              <tr><td>TDI / TDO</td><td><span class="pin">10</span> / <span class="pin">9</span></td><td>左側 P1-16 / P1-15</td></tr>
+              <tr><td>nRESET</td><td><span class="pin rst">13</span> (GPIO13)</td><td>左側 P1-19</td></tr>
+              <tr><td>nTRST（選接）</td><td><span class="pin">14</span> (GPIO14)</td><td>左側 P1-20</td></tr>
+              <tr><td>VCC / GND</td><td><span class="pin pwr">3V3</span> / <span class="pin gnd">G</span></td><td>P1-1,2 / P1-22</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3 style="margin:18px 0 4px;font-size:1rem;">YD-ESP32-S3-N16R8 實體排針圖（正面：天線朝上、雙 Type-C 朝下）</h3>
+      <div class="legend">
+        <span class="legend-item"><span class="dot swd"></span>SWD（SWCLK / SWDIO）</span>
+        <span class="legend-item"><span class="dot rst"></span>nRESET</span>
+        <span class="legend-item"><span class="dot vcc"></span>VCC（3V3）</span>
+        <span class="legend-item"><span class="dot uart"></span>TCP2UART（115200 8N1）</span>
+        <span class="legend-item"><span class="dot jtag"></span>JTAG 專用腳</span>
+        <span class="legend-item"><span class="dot nc"></span>N16R8 內部佔用不可用</span>
+      </div>
+
+      <div class="board-diagram">
+        <div class="board-grid">
+          <!-- Left Header P1 (1-22) -->
+          <div class="pin-col left">
+            <div class="pin-row hl-vcc"><span class="ptag">VCC (TVCC 3.3V)</span><span class="psilk">3V3</span><span class="pnum">1</span></div>
+            <div class="pin-row hl-vcc"><span class="ptag">VCC (TVCC 3.3V)</span><span class="psilk">3V3</span><span class="pnum">2</span></div>
+            <div class="pin-row"><span class="ptag muted">ESP32 EN 復位</span><span class="psilk">RST</span><span class="pnum">3</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO4 / ADC1_3</span><span class="psilk">4</span><span class="pnum">4</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO5 / ADC1_4</span><span class="psilk">5</span><span class="pnum">5</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO6 / ADC1_5</span><span class="psilk">6</span><span class="pnum">6</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO7 / ADC1_6</span><span class="psilk">7</span><span class="pnum">7</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO15 / XTAL_P</span><span class="psilk">15</span><span class="pnum">8</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO16 / XTAL_N</span><span class="psilk">16</span><span class="pnum">9</span></div>
+            <div class="pin-row hl-uart"><span class="ptag">UART1 TX → 接 MCU RX</span><span class="psilk">17</span><span class="pnum">10</span></div>
+            <div class="pin-row hl-uart"><span class="ptag">UART1 RX → 接 MCU TX</span><span class="psilk">18</span><span class="pnum">11</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO8 / ADC1_7</span><span class="psilk">8</span><span class="pnum">12</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO3 / Strapping</span><span class="psilk">3</span><span class="pnum">13</span></div>
+            <div class="pin-row"><span class="ptag muted">GPIO46 / Strapping</span><span class="psilk">46</span><span class="pnum">14</span></div>
+            <div class="pin-row hl-jtag"><span class="ptag">JTAG TDO</span><span class="psilk">9</span><span class="pnum">15</span></div>
+            <div class="pin-row hl-jtag"><span class="ptag">JTAG TDI</span><span class="psilk">10</span><span class="pnum">16</span></div>
+            <div class="pin-row hl-swd"><span class="ptag">SWDIO (TMS)</span><span class="psilk">11</span><span class="pnum">17</span></div>
+            <div class="pin-row hl-swd"><span class="ptag">SWCLK (TCK)</span><span class="psilk">12</span><span class="pnum">18</span></div>
+            <div class="pin-row hl-rst"><span class="ptag">nRESET (目標復位)</span><span class="psilk">13</span><span class="pnum">19</span></div>
+            <div class="pin-row hl-jtag"><span class="ptag">JTAG nTRST</span><span class="psilk">14</span><span class="pnum">20</span></div>
+            <div class="pin-row"><span class="ptag muted">5V 電源輸入/出</span><span class="psilk">5V</span><span class="pnum">21</span></div>
+            <div class="pin-row hl-gnd"><span class="ptag">GND (接地)</span><span class="psilk">G</span><span class="pnum">22</span></div>
+          </div>
+
+          <!-- Center PCB Body -->
+          <div class="pcb">
+            <div class="pcb-antenna">PCB 天線</div>
+            <div class="pcb-shield">
+              ESP32-S3<br>WROOM-1<br><span style="font-size:0.68rem;font-weight:600;color:#334155;">N16R8</span>
+            </div>
+            <div class="pcb-mid">
+              <div class="pcb-mid-top">
+                <div class="pcb-label">
+                  <strong style="color:#f8fafc;">YD-ESP32-S3</strong><br>
+                  VCC-GND<br>
+                  ← P1 ｜ P2 →
+                </div>
+                <div class="pcb-btns-vert">
+                  <div class="pcb-btn">RESET</div>
+                  <div class="pcb-btn">BOOT</div>
+                </div>
+              </div>
+              <div class="pcb-chips">
+                <div class="pcb-led2812">2812<span style="font-size:0.54rem;font-weight:600;color:#475569;">IO48</span></div>
+                <div class="pcb-ic">CH343<span style="font-size:0.54rem;font-weight:500;color:#94a3b8;">UART</span></div>
+              </div>
+            </div>
+            <div class="pcb-usbs">
+              <div class="pcb-usb">USB<br><span style="font-size:0.58rem;font-weight:600;">原生 OTG</span></div>
+              <div class="pcb-usb">UART<br><span style="font-size:0.58rem;font-weight:600;">CH343</span></div>
+            </div>
+          </div>
+
+          <!-- Right Header P2 (1-22) -->
+          <div class="pin-col right">
+            <div class="pin-row hl-gnd"><span class="pnum">1</span><span class="psilk">G</span><span class="ptag">GND (接地)</span></div>
+            <div class="pin-row"><span class="pnum">2</span><span class="psilk">TX</span><span class="ptag muted">GPIO43 / U0TXD (TX LED)</span></div>
+            <div class="pin-row"><span class="pnum">3</span><span class="psilk">RX</span><span class="ptag muted">GPIO44 / U0RXD (RX LED)</span></div>
+            <div class="pin-row"><span class="pnum">4</span><span class="psilk">1</span><span class="ptag muted">GPIO1 / ADC1_0</span></div>
+            <div class="pin-row"><span class="pnum">5</span><span class="psilk">2</span><span class="ptag muted">GPIO2 / ADC1_1</span></div>
+            <div class="pin-row"><span class="pnum">6</span><span class="psilk">42</span><span class="ptag muted">GPIO42 / MTMS</span></div>
+            <div class="pin-row"><span class="pnum">7</span><span class="psilk">41</span><span class="ptag muted">GPIO41 / MTDI</span></div>
+            <div class="pin-row"><span class="pnum">8</span><span class="psilk">40</span><span class="ptag muted">GPIO40 / MTDO</span></div>
+            <div class="pin-row"><span class="pnum">9</span><span class="psilk">39</span><span class="ptag muted">GPIO39 / MTCK</span></div>
+            <div class="pin-row"><span class="pnum">10</span><span class="psilk">38</span><span class="ptag muted">GPIO38 / FSPIWP</span></div>
+            <div class="pin-row hl-nc"><span class="pnum">11</span><span class="psilk">37</span><span class="ptag">PSRAM 佔用（不可用）</span></div>
+            <div class="pin-row hl-nc"><span class="pnum">12</span><span class="psilk">36</span><span class="ptag">PSRAM 佔用（不可用）</span></div>
+            <div class="pin-row hl-nc"><span class="pnum">13</span><span class="psilk">35</span><span class="ptag">PSRAM 佔用（不可用）</span></div>
+            <div class="pin-row"><span class="pnum">14</span><span class="psilk">0</span><span class="ptag muted">GPIO0 / BOOT 鍵</span></div>
+            <div class="pin-row"><span class="pnum">15</span><span class="psilk">45</span><span class="ptag muted">GPIO45 / Strapping</span></div>
+            <div class="pin-row"><span class="pnum">16</span><span class="psilk">48</span><span class="ptag muted">GPIO48 / WS2812 RGB</span></div>
+            <div class="pin-row"><span class="pnum">17</span><span class="psilk">47</span><span class="ptag muted">GPIO47 / SPICLK_P</span></div>
+            <div class="pin-row"><span class="pnum">18</span><span class="psilk">21</span><span class="ptag muted">GPIO21 / RTC_GPIO21</span></div>
+            <div class="pin-row"><span class="pnum">19</span><span class="psilk">20</span><span class="ptag muted">GPIO20 / USB_D+</span></div>
+            <div class="pin-row"><span class="pnum">20</span><span class="psilk">19</span><span class="ptag muted">GPIO19 / USB_D-</span></div>
+            <div class="pin-row hl-gnd"><span class="pnum">21</span><span class="psilk">G</span><span class="ptag">GND (接地)</span></div>
+            <div class="pin-row hl-gnd"><span class="pnum">22</span><span class="psilk">G</span><span class="ptag">GND (接地)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <details class="pin-details">
+        <summary>展開完整 44-Pin 功能表（P1 / P2 詳細腳位定義）</summary>
+        <div class="grid-2">
+          <div>
+            <h4 style="margin:10px 0 4px;font-size:0.9rem;">左側排針 P1（1–22）</h4>
+            <table>
+              <thead><tr><th>#</th><th>絲印</th><th>類型</th><th>詳細功能 / DAP 用途</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><span class="pin pwr">3V3</span></td><td>P</td><td><strong>VCC (TVCC)</strong>，3.3V 電源</td></tr>
+                <tr><td>2</td><td><span class="pin pwr">3V3</span></td><td>P</td><td><strong>VCC (TVCC)</strong>，3.3V 電源</td></tr>
+                <tr><td>3</td><td>RST</td><td>I</td><td>EN（ESP32-S3 本體復位）</td></tr>
+                <tr><td>4</td><td>4</td><td>I/O/T</td><td>RTC_GPIO4, GPIO4, TOUCH4, ADC1_CH3</td></tr>
+                <tr><td>5</td><td>5</td><td>I/O/T</td><td>RTC_GPIO5, GPIO5, TOUCH5, ADC1_CH4</td></tr>
+                <tr><td>6</td><td>6</td><td>I/O/T</td><td>RTC_GPIO6, GPIO6, TOUCH6, ADC1_CH5</td></tr>
+                <tr><td>7</td><td>7</td><td>I/O/T</td><td>RTC_GPIO7, GPIO7, TOUCH7, ADC1_CH6</td></tr>
+                <tr><td>8</td><td>15</td><td>I/O/T</td><td>RTC_GPIO15, GPIO15, U0RTS, ADC2_CH4, XTAL_32K_P</td></tr>
+                <tr><td>9</td><td>16</td><td>I/O/T</td><td>RTC_GPIO16, GPIO16, U0CTS, ADC2_CH5, XTAL_32K_N</td></tr>
+                <tr><td>10</td><td><span class="pin uart">17</span></td><td>I/O/T</td><td><strong>TCP2UART TX（接 MCU RX）</strong>｜GPIO17, U1TXD, ADC2_CH6</td></tr>
+                <tr><td>11</td><td><span class="pin uart">18</span></td><td>I/O/T</td><td><strong>TCP2UART RX（接 MCU TX）</strong>｜GPIO18, U1RXD, ADC2_CH7, CLK_OUT3</td></tr>
+                <tr><td>12</td><td>8</td><td>I/O/T</td><td>RTC_GPIO8, GPIO8, TOUCH8, ADC1_CH7, SUBSPICS1</td></tr>
+                <tr><td>13</td><td>3</td><td>I/O/T</td><td>RTC_GPIO3, GPIO3, TOUCH3, ADC1_CH2</td></tr>
+                <tr><td>14</td><td>46</td><td>I/O/T</td><td>GPIO46</td></tr>
+                <tr><td>15</td><td>9</td><td>I/O/T</td><td><strong>JTAG TDO</strong>｜GPIO9, TOUCH9, ADC1_CH8, FSPIHD</td></tr>
+                <tr><td>16</td><td>10</td><td>I/O/T</td><td><strong>JTAG TDI</strong>｜GPIO10, TOUCH10, ADC1_CH9, FSPICS0</td></tr>
+                <tr><td>17</td><td><span class="pin">11</span></td><td>I/O/T</td><td><strong>SWDIO (TMS)</strong>｜GPIO11, ADC2_CH0, FSPID</td></tr>
+                <tr><td>18</td><td><span class="pin">12</span></td><td>I/O/T</td><td><strong>SWCLK (TCK)</strong>｜GPIO12, ADC2_CH1, FSPICLK</td></tr>
+                <tr><td>19</td><td><span class="pin rst">13</span></td><td>I/O/T</td><td><strong>nRESET</strong>｜GPIO13, ADC2_CH2, FSPIQ</td></tr>
+                <tr><td>20</td><td>14</td><td>I/O/T</td><td><strong>JTAG nTRST</strong>｜GPIO14, ADC2_CH3, FSPIWP</td></tr>
+                <tr><td>21</td><td>5V</td><td>P</td><td>5V 電源</td></tr>
+                <tr><td>22</td><td><span class="pin gnd">G</span></td><td>G</td><td><strong>GND</strong>（接地）</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h4 style="margin:10px 0 4px;font-size:0.9rem;">右側排針 P2（1–22）</h4>
+            <table>
+              <thead><tr><th>#</th><th>絲印</th><th>類型</th><th>詳細功能</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><span class="pin gnd">G</span></td><td>G</td><td><strong>GND</strong>（接地）</td></tr>
+                <tr><td>2</td><td>TX</td><td>I/O/T</td><td>U0TXD, GPIO43, CLK_OUT1（TX LED）</td></tr>
+                <tr><td>3</td><td>RX</td><td>I/O/T</td><td>U0RXD, GPIO44, CLK_OUT2（RX LED）</td></tr>
+                <tr><td>4</td><td>1</td><td>I/O/T</td><td>RTC_GPIO1, GPIO1, TOUCH1, ADC1_CH0</td></tr>
+                <tr><td>5</td><td>2</td><td>I/O/T</td><td>RTC_GPIO2, GPIO2, TOUCH2, ADC1_CH1</td></tr>
+                <tr><td>6</td><td>42</td><td>I/O/T</td><td>MTMS, GPIO42</td></tr>
+                <tr><td>7</td><td>41</td><td>I/O/T</td><td>MTDI, GPIO41, CLK_OUT1</td></tr>
+                <tr><td>8</td><td>40</td><td>I/O/T</td><td>MTDO, GPIO40, CLK_OUT2</td></tr>
+                <tr><td>9</td><td>39</td><td>I/O/T</td><td>MTCK, GPIO39, CLK_OUT3, SUBSPICS1</td></tr>
+                <tr><td>10</td><td>38</td><td>I/O/T</td><td>GPIO38, FSPIWP, SUBSPIWP</td></tr>
+                <tr><td>11</td><td>37</td><td>I/O/T</td><td>GPIO37（N16R8 內部 Octal PSRAM 佔用，不可用）</td></tr>
+                <tr><td>12</td><td>36</td><td>I/O/T</td><td>GPIO36（N16R8 內部 Octal PSRAM 佔用，不可用）</td></tr>
+                <tr><td>13</td><td>35</td><td>I/O/T</td><td>GPIO35（N16R8 內部 Octal PSRAM 佔用，不可用）</td></tr>
+                <tr><td>14</td><td>0</td><td>I/O/T</td><td>RTC_GPIO0, GPIO0（板載 BOOT 鍵）</td></tr>
+                <tr><td>15</td><td>45</td><td>I/O/T</td><td>GPIO45</td></tr>
+                <tr><td>16</td><td>48</td><td>I/O/T</td><td>GPIO48, SPICLK_N（板載 WS2812 RGB LED）</td></tr>
+                <tr><td>17</td><td>47</td><td>I/O/T</td><td>GPIO47, SPICLK_P</td></tr>
+                <tr><td>18</td><td>21</td><td>I/O/T</td><td>RTC_GPIO21, GPIO21</td></tr>
+                <tr><td>19</td><td>20</td><td>I/O/T</td><td>GPIO20, U1CTS, ADC2_CH9, USB_D+</td></tr>
+                <tr><td>20</td><td>19</td><td>I/O/T</td><td>GPIO19, U1RTS, ADC2_CH8, USB_D-</td></tr>
+                <tr><td>21</td><td><span class="pin gnd">G</span></td><td>G</td><td><strong>GND</strong>（接地）</td></tr>
+                <tr><td>22</td><td><span class="pin gnd">G</span></td><td>G</td><td><strong>GND</strong>（接地）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
+      <div class="note ok">
+        SWD 需要的 5 條線（<code>3V3</code>、<code>11</code>、<code>12</code>、<code>13</code>、<code>G</code>）全部都在<strong>左側排針 P1</strong>，杜邦線直接對接即可（建議 15 cm 以內）。注意：P1-3 的 <code>RST</code> 是 ESP32-S3 自己的復位腳，接目標板的復位要接 <strong>P1-19（絲印 13 / GPIO13）</strong>。
+      </div>
+    </section>
+
+    <!-- 3. elaphureLink -->
+    <section class="card tab-panel" id="elaphure" role="tabpanel">
+      <h2><span class="step-num">3</span>elaphureLink（Keil MDK 免驅動直連）</h2>
+      <p style="margin:0 0 12px;color:var(--muted);font-size:0.93rem;">
+        同作者專為 <strong>Arm Keil µVision</strong> 開發的 TCP/IP 轉 CMSIS-DAP 工具。不需安裝 <code>usbip-win2</code>，支援 SWD / JTAG 及 ARMv6-M / v7-M / v8-M。
+      </p>
+
+      <div class="steps">
+        <div class="step-box">
+          <div class="title">① 啟動程式</div>
+          <p>開啟 <code>elaphureLink.Wpf.exe</code>（免安裝綠色版，從 <a href="https://github.com/wosayttn/elaphureLink/releases" target="_blank">wosayttn/elaphureLink Releases</a> 下載或由本機 <code>elaphureLink\</code> 建置）。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">② 安裝 Keil 驅動（首次一次）</div>
+          <p>在程式內點「安裝驅動」，指向 Keil 目錄（例如 <code>C:\Keil_v5</code>），會自動複製 DLL 並寫入 <code>TOOLS.INI</code>。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">③ 先啟動連線（關鍵！）</div>
+          <p>輸入 <code>dap.local</code> 或 ESP32-S3 的 DHCP IP，按下 <strong>Start Proxy / 連線</strong>，確認狀態為已連線。</p>
+        </div>
+        <div class="step-box">
+          <div class="title">④ 在 Keil 選擇除錯器</div>
+          <p><code>Options for Target → Debug</code> 選 <code>elaphureLink Debugger</code>（Cortex-M23/M33/M55 等 ARMv8-M 選 <code>elaphureLink ARMv8-M Debugger</code>）。</p>
+        </div>
+      </div>
+
+      <div class="note warn">
+        <strong>Keil 跳 <code>Cannot load driver '...\elaphureLink.dll'</code> 怎麼辦？</strong><br>
+        這不是少檔案，而是 DLL 初始化時抓不到 <code>elaphureLink.Wpf.exe</code> 建立的共享記憶體：
+        <ul class="clean" style="margin-top:4px;">
+          <li><strong>順序要對：</strong>必須先在 <code>elaphureLink.Wpf.exe</code> 裡按下 <strong>Start Proxy / 連線成功</strong>，再到 Keil 點 Settings 或 Debug。</li>
+          <li><strong>權限要一致：</strong><code>elaphureLink.Wpf.exe</code> 與 Keil <code>UV4.exe</code> 必須同為「一般權限」或同為「系統管理員身分」，不能一邊有管理員、一邊沒有。</li>
+        </ul>
+      </div>
+
+      <h3 style="margin:16px 0 8px;font-size:1rem;">時脈自動加速策略（elaphureLink / USB/IP 通用）</h3>
+      <ul class="clean">
+        <li>設 <code>&lt; 2 MHz</code>：依設定頻率以軟體延遲 GPIO 運作</li>
+        <li>設 <code>2 MHz &le; clock &lt; 10 MHz</code>：切換至無延遲最快純 GPIO 翻轉</li>
+        <li>設 <code>&ge; 10 MHz</code>：<strong>SWD 模式</strong>自動啟用 <strong>40 MHz SPI 硬體加速</strong>（JTAG 模式維持最快 GPIO；實際上限取決於 Wi-Fi TCP 頻寬）</li>
+      </ul>
+    </section>
+
+    <!-- 4. USBIP Commands -->
+    <section class="card tab-panel" id="usbip" role="tabpanel">
+      <h2><span class="step-num">4</span>Windows USB/IP 掛載（OpenOCD / pyOCD / Keil 通用）</h2>
+      <div class="note warn" style="margin-top:0;margin-bottom:14px;">
+        <strong>首次安裝：</strong>從 <a href="https://github.com/vadimgrn/usbip-win2/releases" target="_blank">vadimgrn/usbip-win2 Releases</a> 下載並執行 <code>USBip-0.9.8.1-x64.exe</code>（或由本機 <code>usbip-win2\</code> 建置；預設安裝於 <code>C:\Program Files\USBip</code>，也附有圖形介面 <code>wusbip</code>）。安裝過程會重啟 USB 3.0 Hub，滑鼠/鍵盤會閃斷 1–2 秒，建議先建立系統還原點。此版本具 WHLK 簽章，Win10/11 不需開測試模式。
+      </div>
+
+      <strong>① 檢查 ESP32-S3 是否在線上</strong>
+      <div class="code-wrap">
+        <pre><code>usbip.exe list -r dap.local</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+
+      <strong>② 掛載成電腦的虛擬 USB 除錯器（最常用）</strong>
+      <div class="code-wrap">
+        <pre><code>usbip.exe attach -r dap.local -b 1-1</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+
+      <strong>③ 查看目前已掛載的埠號 / 卸載裝置</strong>
+      <div class="code-wrap">
+        <pre><code>usbip.exe port
+usbip.exe detach -p 1
+# 或一次全部卸載：
+usbip.exe detach -a</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+
+      <div class="note">
+        目前燒錄的是 <strong>DHCP 模式</strong>（<code>USE_STATIC_IP = 0</code>），路由器會自動配發 IP。若 <code>dap.local</code> 找不到，把 <code>dap.local</code> 換成串口開機 Log 或路由器顯示的 IPv4 位址即可。
+      </div>
+
+      <h3 style="margin:16px 0 8px;font-size:1rem;">掛載後的 IDE 使用方式</h3>
+      <ul class="clean">
+        <li><strong>Keil MDK：</strong><code>Options for Target → Debug</code> 選 <code>CMSIS-DAP Debugger</code>，點 <code>Settings</code> 確認抓到 SW Device。</li>
+        <li><strong>OpenOCD / pyOCD：</strong>直接當標準 CMSIS-DAP 使用。OpenOCD 燒錄範例：<code>halt</code> → <code>flash write_image erase 檔名.bin 0x08000000</code>。</li>
+      </ul>
+    </section>
+
+    <!-- 5. TCP2UART -->
+    <section class="card tab-panel" id="uart" role="tabpanel">
+      <h2><span class="step-num">5</span>TCP2UART 無線串口（115200 8N1 透明傳輸）</h2>
+      <p style="margin:0 0 12px;color:var(--muted);font-size:0.93rem;">
+        已開啟並優化純透明 TCP↔UART 橋接，邊燒錄除錯邊看 MCU 串口印出的 Log，完全不需多拉一條 USB-TTL 線。
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:1rem;">硬體接線（全部在左側排針 P1）</h3>
+          <table>
+            <thead>
+              <tr><th>ESP32-S3 腳位</th><th>排針位置</th><th>接到目標 MCU</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="pin uart">17</span> (GPIO17 / UART1 TX)</td><td>左側 P1-10</td><td><strong>MCU UART RX</strong>（交叉對接）</td></tr>
+              <tr><td><span class="pin uart">18</span> (GPIO18 / UART1 RX)</td><td>左側 P1-11</td><td><strong>MCU UART TX</strong>（交叉對接）</td></tr>
+              <tr><td><span class="pin gnd">G</span> (GND)</td><td>左側 P1-22</td><td><strong>MCU GND</strong>（已接 SWD 共地可共用）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:1rem;">通訊參數</h3>
+          <table>
+            <thead>
+              <tr><th>項目</th><th>設定值</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>TCP 位址</td><td><code>dap.local</code> 或 ESP32-S3 的 DHCP IP</td></tr>
+              <tr><td>TCP 連接埠</td><td><code>1234</code></td></tr>
+              <tr><td>串口參數</td><td><strong>115200 bps, 8N1</strong>（無流控、3.3V TTL）</td></tr>
+              <tr><td>傳輸模式</td><td><strong>純透明傳輸</strong>（不攔截任何指令或數字）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3 style="margin:16px 0 8px;font-size:1rem;">電腦端連線方式</h3>
+      <ul class="clean">
+        <li><strong>PuTTY / Tera Term / MobaXterm（最簡單）：</strong>連線類型選 <strong>Raw</strong>（勿選 Telnet），Host 填 <code>dap.local</code>（或 IP），Port 填 <code>1234</code> 即可收發。</li>
+        <li><strong>需要虛擬 COM 埠（給舊版串口軟體用）：</strong>可使用 <code>HW VSP3</code> 或 <code>com0com + com2tcp</code> 將 <code>dap.local:1234</code> 對應成 Windows 本機 COM 埠。</li>
+        <li><strong>注意：</strong>一次僅允許 1 個 TCP 用戶端連線；請勿將 5V TTL 訊號直接接到 GPIO18（ESP32-S3 僅支援 3.3V 電平）。</li>
+      </ul>
+    </section>
+
+    <!-- 6. Reflash & OTA -->
+    <section class="card tab-panel" id="ota" role="tabpanel">
+      <h2><span class="step-num">6</span>修改 Wi-Fi 重編 &amp; 本地重燒</h2>
+
+      <p style="margin:0 0 8px;font-size:0.93rem;"><strong>① 下載並安裝 ESP-IDF v6.1（首次編譯前執行一次）：</strong></p>
+      <ul class="clean" style="margin:0 0 8px;">
+        <li><strong>方式 A（圖形安裝程式，推薦）：</strong>前往 <a href="https://dl.espressif.com/dl/esp-idf/" target="_blank">Espressif ESP-IDF Windows Installer</a> 下載安裝，版本選擇 <strong>v6.1</strong>（若安裝路徑非 <code>C:\Espressif\esp-idf</code>，請依實際路徑調整下方 <code>export.ps1</code> 位置）。</li>
+        <li><strong>方式 B（Git 指令手動安裝至 <code>C:\Espressif\esp-idf</code>）：</strong></li>
+      </ul>
+      <div class="code-wrap">
+        <pre><code>git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git C:\Espressif\esp-idf
+cd C:\Espressif\esp-idf
+.\install.ps1 esp32s3</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+
+      <p style="margin:12px 0 8px;font-size:0.93rem;"><strong>② 改 Wi-Fi 後重新編譯並燒錄：</strong>修改 <code>wireless-esp8266-dap\main\wifi_configuration.h</code>，在 PowerShell 執行（<code>COM44</code> 請依裝置管理員實際埠號替換；若專案目錄曾搬移路徑，請先執行 <code>idf.py fullclean</code>）：</p>
+      <div class="code-wrap">
+        <pre><code>. "C:\Espressif\esp-idf\export.ps1"
+cd wireless-esp8266-dap
+idf.py build
+idf.py -p COM44 flash</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+      <p style="margin:12px 0 8px;font-size:0.93rem;"><strong>③ 直接使用 <code>esptool</code> 燒錄已建置產物（需先載入上方 ESP-IDF 環境）：</strong></p>
+      <div class="code-wrap">
+        <pre><code>cd wireless-esp8266-dap\build
+python -m esptool --chip esp32s3 -p COM44 -b 921600 --before default-reset --after hard-reset write-flash "@flash_args"</code></pre>
+        <button class="copy-btn" onclick="copyCode(this)">複製</button>
+      </div>
+      <div class="note">
+        <strong>註：</strong>目前 <code>USE_OTA = 0</code>，建議直接走 USB 重燒最快最穩；建置完成後的韌體位於 <code>wireless-esp8266-dap\build\wireless_esp_dap.bin</code>（搭配 <code>build\bootloader\bootloader.bin</code> 與 <code>build\partition_table\partition-table.bin</code>），預編韌體亦可從 <a href="https://github.com/wosayttn/wireless-esp8266-dap/releases" target="_blank">wosayttn/wireless-esp8266-dap Releases</a> 下載。
+      </div>
+    </section>
+
+    <!-- 7. FAQ -->
+    <section class="card tab-panel" id="faq" role="tabpanel">
+      <h2><span class="step-num">7</span>排錯速查</h2>
+      <table>
+        <thead>
+          <tr><th style="width:34%;">遇到什麼狀況</th><th>直接這樣處理</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Keil 跳 <code>Cannot load driver '...elaphureLink.dll'</code></td>
+            <td>1. 先在 <code>elaphureLink.Wpf.exe</code> 按 <strong>Start Proxy / 連線成功</strong>，再到 Keil 開 Settings。<br>2. 確認 <code>elaphureLink.Wpf.exe</code> 與 Keil <code>UV4.exe</code> 執行權限一致（同為一般權限或同為系統管理員）。</td>
+          </tr>
+          <tr>
+            <td>開機 Log 出現 <code>Disconnect reason : 201</code> 或 <code>Flash Size : 2MB</code></td>
+            <td><code>201</code> 代表 <code>NO_AP_FOUND</code>（找不到設定的 2.4GHz Wi-Fi，請確認 SSID/密碼與頻段）；<code>2MB</code> 是預設建置標頭，不影響 16MB 板子運作。</td>
+          </tr>
+          <tr>
+            <td><code>dap.local</code> 連不上</td>
+            <td>1. 確認電腦與 ESP32-S3 在<strong>同一個區網</strong>，且 Wi-Fi 為 <strong>2.4GHz</strong>（ESP32-S3 不支援 5GHz）。<br>2. 直接改用串口 Log 顯示的 DHCP IPv4 位址連線。<br>3. 暫關 VPN 或確認防火牆未擋 TCP 3240（DAP / USB/IP）與 TCP 1234（TCP2UART）埠。</td>
+          </tr>
+          <tr>
+            <td>Keil 跳 <code>RDDI-DAP ERROR</code> 或 <code>SWD Communication Failure</code></td>
+            <td>1. 檢查 <code>SWCLK(12)</code> / <code>SWDIO(11)</code> / <code>3V3</code> / <code>GND</code>，<strong>3V3 和 GND 一定要接</strong>。<br>2. 把 SWD 時脈先降到 1 MHz 測試。</td>
+          </tr>
+          <tr>
+            <td>燒錄很慢、常斷線</td>
+            <td>縮短 ESP32-S3 與電腦/AP 距離；關閉區網狂發廣播封包的軟體（例如 Dropbox LAN Sync、Logitech Arx Control）。</td>
+          </tr>
+          <tr>
+            <td>以後要重燒但抓不到 COM 埠</td>
+            <td>插原生 USB 孔時，手動<strong>按住 BOOT → 短按 RST → 放開 BOOT</strong> 就會出現燒錄埠。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      下載（Releases）：<a href="https://github.com/wosayttn/wireless-esp8266-dap/releases" target="_blank">wireless-esp8266-dap</a> ｜ <a href="https://github.com/wosayttn/elaphureLink/releases" target="_blank">elaphureLink</a> ｜ <a href="https://github.com/vadimgrn/usbip-win2/releases" target="_blank">usbip-win2</a><br>
+      專案與參考：<a href="https://github.com/wosayttn/Wi-Fi-DAPLink" target="_blank">Wi-Fi-DAPLink</a> ｜ <a href="https://github.com/vcc-gnd/YD-ESP32-S3" target="_blank">YD-ESP32-S3</a>
+    </footer>
+  </div>
+
+  <script>
+    function copyCode(btn) {
+      const code = btn.previousElementSibling.innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const old = btn.textContent;
+        btn.textContent = "已複製";
+        setTimeout(() => (btn.textContent = old), 1400);
+      });
+    }
+
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabPanels = document.querySelectorAll(".tab-panel");
+
+    function activateTab(id, pushHash = true) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      tabBtns.forEach((b) => {
+        const on = b.dataset.tab === id;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      tabPanels.forEach((p) => p.classList.toggle("active", p.id === id));
+      if (pushHash) history.replaceState(null, "", "#" + id);
+    }
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+    });
+
+    const initialHash = location.hash.replace("#", "");
+    if (initialHash) activateTab(initialHash, false);
+    window.addEventListener("hashchange", () => {
+      const h = location.hash.replace("#", "");
+      if (h) activateTab(h, false);
+    });
+  </script>
+</body>
+</html>
