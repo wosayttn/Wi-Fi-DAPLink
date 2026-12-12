@@ -10,8 +10,11 @@ name: Deploy Template.bin to M2L31
 #                runner can join the tailnet and reach the board.
 #                Create one at https://login.tailscale.com/admin/settings/keys
 #
-# The board and target must be powered on. Flashing 7 KB over a DERP
-# relay took ~130 s; a direct WireGuard path is much faster.
+# The board and target must be powered on. Uses fast_flash.py (one
+# ProgramPage call per 32 KB chunk instead of pyOCD's 128-byte pages):
+# 7 KB flashed + verified in ~61 s over a DERP relay. After flashing,
+# the target's UART print log is captured via TCP2UART (port 1234)
+# and uploaded as the uart-log artifact.
 
 on:
   workflow_dispatch:
@@ -72,12 +75,46 @@ jobs:
             https://raw.githubusercontent.com/OpenNuvoton/cmsis-packs/master/Nuvoton_DFP/Nuvoton.NuMicroM23_DFP.1.0.10.pack
           ls -l NuMicroM23_DFP.pack
 
+      - name: Start UART capture (TCP2UART)
+        working-directory: tools/pyocd
+        run: |
+          nohup python capture_uart.py \
+            --host "${{ inputs.board_host || '100.100.67.5' }}" \
+            --duration 300 \
+            --output "$GITHUB_WORKSPACE/uart.log" \
+            > "$GITHUB_WORKSPACE/uart-capture.out" 2>&1 &
+          echo $! > "$GITHUB_WORKSPACE/uart-capture.pid"
+          sleep 3
+          cat "$GITHUB_WORKSPACE/uart-capture.out"
+
       - name: Flash Template.bin
         working-directory: tools/pyocd
         run: |
-          python flash_target.py \
+          python fast_flash.py \
             "$GITHUB_WORKSPACE/${{ inputs.bin || 'deploy/Template.bin' }}" \
             --target "${{ inputs.target || 'm2l31kidae' }}" \
             --pack "$GITHUB_WORKSPACE/NuMicroM23_DFP.pack" \
             --host "${{ inputs.board_host || '100.100.67.5' }}" \
             --base 0x0
+
+      - name: Collect target UART log
+        if: always()
+        run: |
+          # Give the target a few seconds to print after reset.
+          sleep 8
+          kill "$(cat "$GITHUB_WORKSPACE/uart-capture.pid")" 2>/dev/null || true
+          sleep 1
+          echo "===== target UART log ====="
+          cat "$GITHUB_WORKSPACE/uart-capture.out" || true
+          echo "===== raw bytes ====="
+          xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null | head -50 || true
+
+      - name: Upload UART log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uart-log
+          path: |
+            uart.log
+            uart-capture.out
+          if-no-files-found: ignore
