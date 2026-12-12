@@ -1,0 +1,88 @@
+name: Deploy Template.bin to M2L31
+
+# Flashes deploy/Template.bin to the M2L31KIDAE target through the
+# Wi-Fi DAPLink board, which is reachable on the tailnet at
+# 100.100.67.5:3240 (elaphureLink protocol, pyOCD + official
+# NuMicroM23_DFP flash algorithm).
+#
+# Required repository secret:
+#   TS_AUTHKEY - Tailscale auth key (ephemeral, reusable) so the
+#                runner can join the tailnet and reach the board.
+#                Create one at https://login.tailscale.com/admin/settings/keys
+#
+# The board and target must be powered on. Flashing 7 KB over a DERP
+# relay took ~130 s; a direct WireGuard path is much faster.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bin:
+        description: "Binary to flash (repo-relative path)"
+        default: "deploy/Template.bin"
+      target:
+        description: "pyOCD target type"
+        default: "m2l31kidae"
+      board_host:
+        description: "DAP board tailnet address"
+        default: "100.100.67.5"
+  push:
+    branches: [microlink]
+    paths:
+      - "deploy/**"
+      - "tools/pyocd/**"
+      - ".github/workflows/deploy-template.yml"
+
+concurrency:
+  group: deploy-m2l31
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Implementation lives on the microlink branch;
+          # this copy on main exists so workflow_dispatch
+          # (manual trigger) is available in the UI.
+          ref: microlink
+
+      - name: Join tailnet
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          hostname: github-deploy-m2l31
+
+      - name: Check board reachable
+        run: |
+          for i in $(seq 1 30); do
+            if timeout 5 bash -c "</dev/tcp/${{ inputs.board_host || '100.100.67.5' }}/3240" 2>/dev/null; then
+              echo "board reachable"; exit 0
+            fi
+            echo "waiting for board... $i"; sleep 5
+          done
+          echo "board not reachable on tailnet"; exit 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pyOCD
+        run: pip install pyocd==0.47.0
+
+      - name: Download NuMicroM23 CMSIS pack
+        run: |
+          curl -fsSL -o NuMicroM23_DFP.pack \
+            https://raw.githubusercontent.com/OpenNuvoton/cmsis-packs/master/Nuvoton_DFP/Nuvoton.NuMicroM23_DFP.1.0.10.pack
+          ls -l NuMicroM23_DFP.pack
+
+      - name: Flash Template.bin
+        working-directory: tools/pyocd
+        run: |
+          python flash_target.py \
+            "$GITHUB_WORKSPACE/${{ inputs.bin || 'deploy/Template.bin' }}" \
+            --target "${{ inputs.target || 'm2l31kidae' }}" \
+            --pack "$GITHUB_WORKSPACE/NuMicroM23_DFP.pack" \
+            --host "${{ inputs.board_host || '100.100.67.5' }}" \
+            --base 0x0

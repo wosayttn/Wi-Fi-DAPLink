@@ -1,0 +1,48 @@
+name: Build DAP firmware (MicroLink)
+
+# Builds firmware/ (wireless-esp8266-dap + MicroLink Tailscale client)
+# for ESP32-S3 with ESP-IDF v6.1.1 and uploads the flash images.
+# Flash only the app at 0x10000 to preserve NVS (Tailscale node keys).
+#
+# Note: firmware/main/wifi_configuration.h contains placeholder Wi-Fi
+# credentials in this repo; fill in real SSID/password before building
+# a board image for your network.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [microlink]
+    paths:
+      - "firmware/**"
+      - ".github/workflows/build-firmware.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v6.1.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Implementation lives on the microlink branch;
+          # this copy on main exists so workflow_dispatch
+          # (manual trigger) is available in the UI.
+          ref: microlink
+
+      - name: Build firmware
+        working-directory: firmware
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py set-target esp32s3
+          idf.py build
+
+      - name: Upload flash images
+        uses: actions/upload-artifact@v4
+        with:
+          name: daplink-microlink-firmware
+          path: |
+            firmware/build/wireless_esp_dap.bin
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
+          if-no-files-found: error
