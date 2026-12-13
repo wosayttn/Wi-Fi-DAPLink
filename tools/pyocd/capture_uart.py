@@ -40,20 +40,32 @@ def main():
     sock.settimeout(1.0)
     deadline = time.monotonic() + args.duration
     data = bytearray()
-    while time.monotonic() < deadline:
-        try:
-            chunk = sock.recv(4096)
-        except socket.timeout:
-            continue
-        if not chunk:
-            print("bridge closed connection", flush=True)
-            break
-        data += chunk
-        sys.stdout.write(chunk.decode(errors="replace"))
-        sys.stdout.flush()
+    # Write incrementally and stop cleanly on SIGTERM so the log file
+    # is complete even when the workflow kills the capture process.
+    import signal
+    stop = False
+
+    def _stop(signum, frame):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    with open(args.output, "wb") as out:
+        while not stop and time.monotonic() < deadline:
+            try:
+                chunk = sock.recv(4096)
+            except socket.timeout:
+                continue
+            if not chunk:
+                print("bridge closed connection", flush=True)
+                break
+            data += chunk
+            out.write(chunk)
+            out.flush()
+            sys.stdout.write(chunk.decode(errors="replace"))
+            sys.stdout.flush()
     sock.close()
-    with open(args.output, "wb") as f:
-        f.write(data)
     print(f"\ncaptured {len(data)} bytes -> {args.output}", flush=True)
 
 

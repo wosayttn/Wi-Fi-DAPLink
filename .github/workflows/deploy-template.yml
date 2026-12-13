@@ -62,6 +62,13 @@ jobs:
           done
           echo "board not reachable on tailnet"; exit 1
 
+      - name: Show tailnet path (DERP or direct)
+        run: |
+          echo "===== tailscale status ====="
+          tailscale status || true
+          echo "===== tailscale ping board ====="
+          tailscale ping -c 3 "${{ inputs.board_host || '100.100.67.5' }}" || true
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -104,10 +111,23 @@ jobs:
           sleep 8
           kill "$(cat "$GITHUB_WORKSPACE/uart-capture.pid")" 2>/dev/null || true
           sleep 1
-          echo "===== target UART log ====="
+          echo "===== target UART log (decoded) ====="
+          # Print the raw captured bytes as text; non-printable bytes
+          # from bridge backlog show as '.'.
+          tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
+          echo
+          echo "===== capture session output ====="
           cat "$GITHUB_WORKSPACE/uart-capture.out" || true
-          echo "===== raw bytes ====="
+          echo "===== raw bytes (hex) ====="
           xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null | head -50 || true
+          # Also put the UART log on the run summary page.
+          {
+            echo "## Target UART log"
+            echo '```'
+            tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload UART log
         if: always()
