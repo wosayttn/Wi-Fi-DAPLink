@@ -104,6 +104,14 @@ jobs:
             --host "${{ inputs.board_host || '100.100.67.5' }}" \
             --base 0x0
 
+      - name: Show tailnet path after flash
+        if: always()
+        run: |
+          echo "===== tailscale status (after flash) ====="
+          tailscale status || true
+          echo "===== tailscale ping board (after flash) ====="
+          tailscale ping -c 3 "${{ inputs.board_host || '100.100.67.5' }}" || true
+
       - name: Collect target UART log
         if: always()
         run: |
