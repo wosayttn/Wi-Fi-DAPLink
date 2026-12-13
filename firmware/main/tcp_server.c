@@ -15,6 +15,7 @@
 #include "main/usbip_server.h"
 #include "main/websocket_server.h"
 #include "main/DAP_handle.h"
+#include "main/led_status.h"
 
 #include "components/elaphureLink/elaphureLink_protocol.h"
 
@@ -132,6 +133,9 @@ void tcp_server_task(void *pvParameters)
             header = ntohl(header);
 
             if (header == EL_LINK_IDENTIFIER) {
+                /* Per-command traffic pulses happen in
+                 * el_dap_data_process(); this marks session start. */
+                led_status_traffic_pulse();
                 el_dap_work(tcp_rx_buffer, sizeof(tcp_rx_buffer));
             } else if ((header & 0xFFFF) == 0x8003 ||
                        (header & 0xFFFF) == 0x8005) { // usbip OP_REQ_DEVLIST/OP_REQ_IMPORT

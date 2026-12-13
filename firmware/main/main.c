@@ -20,6 +20,7 @@
 #include "main/timer.h"
 #include "main/wifi_configuration.h"
 #include "main/wifi_handle.h"
+#include "main/led_status.h"
 
 #include "components/corsacOTA/src/corsacOTA.h"
 #include "components/DAP/include/swd_host.h"
@@ -83,6 +84,14 @@ void mdns_setup() {
     ESP_LOGI(MDNS_TAG, "mDNS instance name set to: [%s]", MDNS_INSTANCE);
 }
 
+static void microlink_state_cb(microlink_t *ml, microlink_state_t state,
+                               void *user_data)
+{
+    (void)ml;
+    (void)user_data;
+    led_status_set_link_state(state == ML_STATE_CONNECTED);
+}
+
 void app_main() {
     // struct rst_info *rtc_info = system_get_rst_info();
 
@@ -102,6 +111,10 @@ void app_main() {
     // }
 
     ESP_ERROR_CHECK(nvs_flash_init());
+
+    /* Onboard RGB status LED: purple slow blink until MicroLink
+     * connects, off when idle+connected, phase colors while flashing. */
+    led_status_init();
 
 #if (USE_UART_BRIDGE == 1)
     uart_bridge_init();
@@ -143,6 +156,7 @@ void app_main() {
         };
         microlink_t *ml = microlink_init(&ml_config);
         if (ml) {
+            microlink_set_state_callback(ml, microlink_state_cb, NULL);
             ESP_ERROR_CHECK(microlink_start(ml));
         } else {
             ESP_LOGE("MICROLINK", "microlink_init failed, continuing without tailnet");

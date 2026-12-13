@@ -1,6 +1,6 @@
 set(srcs
     main.c timer.c tcp_server.c usbip_server.c DAP_handle.c
-    uart_bridge.c wifi_handle.c)
+    uart_bridge.c wifi_handle.c led_status.c)
 
 if(CONFIG_USE_WEBSOCKET_DAP)
     list(APPEND srcs websocket_server.c)
@@ -12,4 +12,5 @@ endif()
 idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS "." "${PROJECT_PATH}"
-    REQUIRES DAP USBIP elaphureLink kcp microlink espressif__mdns)
+    REQUIRES DAP USBIP elaphureLink kcp microlink espressif__mdns
+             esp_driver_rmt)

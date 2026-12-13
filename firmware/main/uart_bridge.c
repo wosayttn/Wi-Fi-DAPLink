@@ -31,6 +31,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 #include <stdatomic.h>
 
 #include "main/wifi_configuration.h"
+#include "main/led_status.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -210,6 +211,7 @@ static void uart_bridge_flush_rx(struct netconn *conn) {
     }
     int read_len = uart_read_bytes(UART_BRIDGE_RX, uart_read_buffer, uart_buf_len, pdMS_TO_TICKS(5));
     if (read_len > 0) {
+        led_status_traffic_pulse(); /* target UART -> TCP */
         err_t err = netconn_write(conn, uart_read_buffer, (size_t)read_len, NETCONN_COPY);
         if (err != ERR_OK) {
             close_tcp_netconn(conn);
@@ -289,6 +291,7 @@ void uart_bridge_task(void *arg) {
                 do {
                     netbuf_data(netbuf, (void *)&buffer, &len_buf);
                     if (len_buf > 0) {
+                        led_status_traffic_pulse(); /* TCP -> target UART */
                         uart_write_bytes(UART_BRIDGE_TX, (const char *)buffer, len_buf);
                     }
                 } while (netbuf_next(netbuf) >= 0);

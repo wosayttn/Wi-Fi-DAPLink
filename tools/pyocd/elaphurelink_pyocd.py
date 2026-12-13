@@ -37,6 +37,13 @@ EL_VENDOR_PREFIX = 0x88
 EL_NATIVE_PASSTHROUGH = 0x01
 EL_SCOPE_ENTER = 0x02
 EL_SCOPE_EXIT = 0x03
+EL_LED_PHASE = 0x04
+
+# LED phases for set_led_phase() (board firmware >= LED status feature)
+LED_IDLE = 0
+LED_ERASE = 1
+LED_PROGRAM = 2
+LED_VERIFY = 3
 
 DEFAULT_HOST = os.environ.get("DAPLINK_HOST", "100.100.67.5")
 DEFAULT_PORT = int(os.environ.get("DAPLINK_PORT", "3240"))
@@ -87,6 +94,7 @@ class ElaphureLinkInterface(Interface):
         self._port = port or DEFAULT_PORT
         self._sock = None
         self._rxbuf = bytearray()
+        self._led_supported = True
         self.vendor_name = "windowsair"
         self.product_name = "CMSIS-DAP v2 (elaphureLink)"
         self.serial_number = f"elaphurelink:{self._host}:{self._port}"
@@ -156,6 +164,33 @@ class ElaphureLinkInterface(Interface):
             raise ConnectionError(f"bad response header {header.hex()}")
         length = (header[2] << 8) | header[3]
         return self._recv_exact(length) if length else b""
+
+    def set_led_phase(self, phase):
+        """Announce flashing phase to the board's RGB status LED.
+
+        phase: LED_IDLE/LED_ERASE/LED_PROGRAM/LED_VERIFY. Must be
+        called when no DAP response is outstanding (phase boundaries
+        in fast_flash.py), since it reads its own response inline.
+        Never raises: old firmware ignores unknown vendor types and
+        sends no response, so use a short timeout and give up on LED
+        updates for the rest of the session after the first failure.
+        """
+        if self._sock is None or not self._led_supported:
+            return
+        try:
+            self._sock.sendall(
+                bytes([EL_VENDOR_PREFIX, EL_LED_PHASE, 0, 1, phase & 0xFF]))
+            self._sock.settimeout(2.0)
+            try:
+                resp = self._recv_exact(4)
+            finally:
+                self._sock.settimeout(60.0)
+            if resp[0] != EL_VENDOR_PREFIX or resp[1] != 0:
+                raise ConnectionError(f"led phase rejected: {resp.hex()}")
+        except Exception as exc:  # LED must never break flashing
+            self._led_supported = False
+            print(f"warning: LED phase update failed ({exc}); "
+                  "continuing without LED indication", flush=True)
 
     def read_swo(self):
         raise NotImplementedError("SWO not supported over elaphureLink")

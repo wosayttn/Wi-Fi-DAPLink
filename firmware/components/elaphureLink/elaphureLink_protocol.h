@@ -14,6 +14,13 @@
 #define EL_NATIVE_COMMAND_PASSTHROUGH   0x1
 #define EL_VENDOR_SCOPE_ENTER           0x2
 #define EL_VENDOR_SCOPE_EXIT            0x3
+/* Host announces the flashing phase for the onboard RGB LED.
+ * Request:  [0x88, 0x04, 0x00, 0x01, phase]
+ *           phase: 0=idle/off, 1=erase, 2=program, 3=verify
+ * Response: [0x88, status, 0x00, 0x00]  (same shape as scope enter/exit)
+ * The board cannot distinguish erase/program/verify on SWD, so the
+ * host tool (tools/pyocd/fast_flash.py) drives this. */
+#define EL_VENDOR_LED_PHASE             0x4
 
 typedef struct
 {

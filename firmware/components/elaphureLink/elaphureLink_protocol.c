@@ -1,6 +1,7 @@
 #include "components/elaphureLink/elaphureLink_protocol.h"
 
 #include "main/DAP_handle.h"
+#include "main/led_status.h"
 
 #include "lwip/err.h"
 #include "lwip/sockets.h"
@@ -65,6 +66,9 @@ int el_handshake_process(int fd, void *buffer, size_t len) {
 }
 
 void el_dap_data_process(void* buffer, size_t len) {
+    /* Every DAP command over the 3240 TCP server passes through here;
+     * this is the traffic signal for the status LED (throttled inside). */
+    led_status_traffic_pulse();
     int res = DAP_ExecuteCommand(buffer, (uint8_t *)el_process_buffer);
     res &= 0xFFFF;
 
@@ -240,6 +244,21 @@ uint32_t el_vendor_command(const uint8_t *request, uint8_t *response)
         *response++ = 0;
         ret = 4;
         break;
+    case EL_VENDOR_LED_PHASE: {
+        /* request now points at [len_hi, len_lo, phase] */
+        uint16_t payload_len = ((uint16_t)request[0] << 8) | request[1];
+        uint8_t status = 0;
+        if (payload_len == 1) {
+            led_status_set_phase((led_phase_t)request[2]);
+        } else {
+            status = 1; // malformed payload
+        }
+        *response++ = status;
+        *response++ = 0;
+        *response++ = 0;
+        ret = 4;
+        break;
+    }
     default:
         break;
     }

@@ -27,7 +27,8 @@ import io
 import time
 import zipfile
 
-from elaphurelink_pyocd import make_probe
+from elaphurelink_pyocd import (LED_ERASE, LED_IDLE, LED_PROGRAM,
+                                LED_VERIFY, make_probe)
 from pyocd.core.memory_map import RamRegion
 from pyocd.core.session import Session
 from pyocd.target.pack.flash_algo import PackFlashAlgo
@@ -115,6 +116,12 @@ def main():
     def mark(name):
         marks.append((name, time.monotonic()))
 
+    def led(phase):
+        # Board RGB LED phase indication; failures only warn
+        # (set_led_phase swallows exceptions), never fail flashing.
+        # CountingInterface passes this through via __getattr__.
+        counter.set_led_phase(phase)
+
     session.open()
     mark("session_open")
     try:
@@ -155,6 +162,7 @@ def main():
             print("dry-run: no erase/program performed", flush=True)
         else:
             buf = layout["page_buffers"][0]
+            led(LED_ERASE)
             rc = call_algo(target, layout, layout["pc_init"],
                            [base, 0, 0, layout["static_base"]])
             assert rc == 0, f"Init rc={rc}"
@@ -164,12 +172,14 @@ def main():
                                [sector])
                 assert rc == 0, f"EraseSector 0x{sector:x} rc={rc}"
             mark("erase")
+            led(LED_PROGRAM)
             for addr, chunk in chunks:
                 target.write_memory_block8(buf, list(chunk))
                 rc = call_algo(target, layout, layout["pc_program_page"],
                                [addr, len(chunk), buf])
                 assert rc == 0, f"ProgramPage 0x{addr:x} rc={rc}"
             mark("program")
+            led(LED_VERIFY)
             # Verify by reading back in blocks (pipelined by pyOCD).
             data = bytes(target.read_memory_block8(base, len(image)))
             assert data == image, "verify readback mismatch"
@@ -180,6 +190,9 @@ def main():
             target.resume()
             print("programmed, verified, target running", flush=True)
     finally:
+        # Back to idle (off when MicroLink connected) on success,
+        # failure, and dry-run alike; then close.
+        led(LED_IDLE)
         session.close()
     mark("done")
     phases = " ".join(
