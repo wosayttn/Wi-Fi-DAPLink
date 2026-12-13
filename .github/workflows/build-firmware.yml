@@ -11,7 +11,7 @@ name: Build DAP firmware (MicroLink)
 on:
   workflow_dispatch:
   push:
-    branches: [microlink]
+    branches: [main]
     paths:
       - "firmware/**"
       - ".github/workflows/build-firmware.yml"
@@ -23,11 +23,6 @@ jobs:
       image: espressif/idf:v6.1.1
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Implementation lives on the microlink branch;
-          # this copy on main exists so workflow_dispatch
-          # (manual trigger) is available in the UI.
-          ref: microlink
 
       - name: Build firmware
         working-directory: firmware

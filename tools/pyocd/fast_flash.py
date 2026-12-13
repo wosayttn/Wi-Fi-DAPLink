@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Fast flash for NuMicro targets via Wi-Fi DAPLink over high-latency links.
+
+Why: the M2L31 FLM page size is 128 bytes, so pyOCD's FileProgrammer
+makes ~550 DAP round trips for a 7 KB image. Over a Tailscale DERP
+relay (~235 ms RTT) that is ~130 s. The FLM ProgramPage implementation
+loops over an arbitrary size in 4-byte words, so this script:
+
+  * loads the official FLM algorithm into SRAM once,
+  * writes the whole image into a large SRAM buffer with block writes,
+  * calls Init / EraseSector (per 4 KB sector) / ProgramPage (one call
+    per 32 KB chunk) / Verify / UnInit,
+  * counts DAP round trips and reports them.
+
+Board firmware and target are unchanged; only the host flow differs.
+Expected round trips for a 7 KB image: well under 100.
+
+Usage:
+  fast_flash.py <file.bin> --pack NuMicroM23.pack [--target m2l31kidae]
+                [--base 0x0] [--host 100.100.67.5] [--dry-run]
+
+--dry-run loads the algorithm into SRAM and reads it back, reads PDID,
+and reports the estimated round trips. It does not erase or program.
+"""
+import argparse
+import io
+import time
+import zipfile
+
+from elaphurelink_pyocd import make_probe
+from pyocd.core.memory_map import RamRegion
+from pyocd.core.session import Session
+from pyocd.target.pack.flash_algo import PackFlashAlgo
+
+CHUNK = 32768
+
+
+class CountingInterface:
+    """Wrap the DAP interface to count round trips (write+read pairs)."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.writes = 0
+        self.reads = 0
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def write(self, data):
+        self.writes += 1
+        return self._inner.write(data)
+
+    def read(self):
+        self.reads += 1
+        return self._inner.read()
+
+
+def load_algo(pack_path, flm_name, ram_start, ram_size):
+    with zipfile.ZipFile(pack_path) as z:
+        names = [n for n in z.namelist() if n.endswith(flm_name)]
+        if not names:
+            raise SystemExit(f"{flm_name} not found in {pack_path}")
+        algo = PackFlashAlgo(io.BytesIO(z.read(names[0])))
+    layout = algo.get_pyocd_flash_algo(
+        CHUNK, RamRegion(start=ram_start, length=ram_size))
+    return algo, layout
+
+
+def call_algo(target, layout, entry_pc, args):
+    """Call an FLM function; return r0. LR points at the BKPT header."""
+    regs = ["r0", "r1", "r2", "r3"][:len(args)] + ["sp", "lr", "pc", "xpsr"]
+    vals = list(args) + [
+        layout["begin_stack"],
+        layout["load_address"] | 1,   # BKPT header, Thumb
+        entry_pc,
+        0x01000000,                   # xPSR Thumb bit
+    ]
+    target.write_core_registers_raw(regs, vals)
+    target.resume()
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if str(target.get_state()).endswith("HALTED"):
+            return target.read_core_register("r0")
+        time.sleep(0.02)
+    raise TimeoutError(f"algo call pc=0x{entry_pc:08x} did not halt")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("file")
+    ap.add_argument("--pack", required=True)
+    ap.add_argument("--flm", default="M2L31_AP_512.FLM")
+    ap.add_argument("--target", default="m2l31kidae")
+    ap.add_argument("--base", default="0x0")
+    ap.add_argument("--host", default=None)
+    ap.add_argument("--frequency", type=int, default=4000000)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+    base = int(args.base, 0)
+    image = open(args.file, "rb").read()
+    if len(image) % 4:
+        image += b"\xff" * (4 - len(image) % 4)
+
+    probe = make_probe(host=args.host)
+    counter = CountingInterface(probe._link._interface)
+    probe._link._interface = counter
+    session = Session(probe, options={
+        "target_override": args.target,
+        "pack": args.pack,
+        "frequency": args.frequency,
+    })
+    t0 = time.monotonic()
+    marks = [("start", t0)]
+
+    def mark(name):
+        marks.append((name, time.monotonic()))
+
+    session.open()
+    mark("session_open")
+    try:
+        target = session.target
+        from pyocd.core.memory_map import MemoryType
+        ram = target.memory_map.get_default_region_of_type(MemoryType.RAM) \
+            if hasattr(target.memory_map, "get_default_region_of_type") \
+            else None
+        ram_start, ram_size = 0x20000000, 0x2A000
+        if ram is not None:
+            ram_start, ram_size = ram.start, ram.length
+        algo, layout = load_algo(args.pack, args.flm, ram_start, ram_size)
+        print(f"target {target.part_number} "
+              f"PDID=0x{target.read32(0x40000000):08x}", flush=True)
+        print(f"algo load=0x{layout['load_address']:08x} "
+              f"buffer=0x{layout['page_buffers'][0]:08x} "
+              f"page_size={algo.page_size} sector=4096", flush=True)
+
+        target.halt()
+        # Load algorithm blob into SRAM.
+        blob = b"".join(w.to_bytes(4, "little")
+                        for w in layout["instructions"])
+        target.write_memory_block8(layout["load_address"], list(blob))
+        readback = bytes(target.read_memory_block8(
+            layout["load_address"], len(blob)))
+        assert readback == blob, "algo SRAM readback mismatch"
+        print(f"algo loaded ({len(blob)} bytes, readback OK)", flush=True)
+        mark("algo_load")
+
+        sectors = list(range(base, base + len(image), 4096))
+        chunks = [(base + off, image[off:off + CHUNK])
+                  for off in range(0, len(image), CHUNK)]
+        est = len(sectors) + len(chunks) * 2 + 3
+        print(f"image {len(image)} bytes: {len(sectors)} sector erase(s), "
+              f"{len(chunks)} program chunk(s), ~{est} algo calls",
+              flush=True)
+        if args.dry_run:
+            print("dry-run: no erase/program performed", flush=True)
+        else:
+            buf = layout["page_buffers"][0]
+            rc = call_algo(target, layout, layout["pc_init"],
+                           [base, 0, 0, layout["static_base"]])
+            assert rc == 0, f"Init rc={rc}"
+            mark("init")
+            for sector in sectors:
+                rc = call_algo(target, layout, layout["pc_erase_sector"],
+                               [sector])
+                assert rc == 0, f"EraseSector 0x{sector:x} rc={rc}"
+            mark("erase")
+            for addr, chunk in chunks:
+                target.write_memory_block8(buf, list(chunk))
+                rc = call_algo(target, layout, layout["pc_program_page"],
+                               [addr, len(chunk), buf])
+                assert rc == 0, f"ProgramPage 0x{addr:x} rc={rc}"
+            mark("program")
+            # Verify by reading back in blocks (pipelined by pyOCD).
+            data = bytes(target.read_memory_block8(base, len(image)))
+            assert data == image, "verify readback mismatch"
+            mark("verify")
+            rc = call_algo(target, layout, layout["pc_unInit"], [0])
+            assert rc == 0, f"UnInit rc={rc}"
+            target.reset_and_halt()
+            target.resume()
+            print("programmed, verified, target running", flush=True)
+    finally:
+        session.close()
+    mark("done")
+    phases = " ".join(
+        f"{name}={marks[i + 1][1] - t:.1f}s"
+        for i, (name, t) in enumerate(marks[:-1]))
+    print(f"phases: {phases}")
+    print(f"round trips: writes={counter.writes} reads={counter.reads} "
+          f"elapsed={time.monotonic()-t0:.1f}s")
+    print("FAST_FLASH_OK" if not args.dry_run else "DRY_RUN_OK")
+
+
+if __name__ == "__main__":
+    main()

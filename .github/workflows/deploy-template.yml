@@ -29,7 +29,7 @@ on:
         description: "DAP board tailnet address"
         default: "100.100.67.5"
   push:
-    branches: [microlink]
+    branches: [main]
     paths:
       - "deploy/**"
       - "tools/pyocd/**"
@@ -45,11 +45,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Implementation lives on the microlink branch;
-          # this copy on main exists so workflow_dispatch
-          # (manual trigger) is available in the UI.
-          ref: microlink
 
       - name: Join tailnet
         uses: tailscale/github-action@v3
