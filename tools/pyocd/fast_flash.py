@@ -110,7 +110,13 @@ def main():
         "frequency": args.frequency,
     })
     t0 = time.monotonic()
+    marks = [("start", t0)]
+
+    def mark(name):
+        marks.append((name, time.monotonic()))
+
     session.open()
+    mark("session_open")
     try:
         target = session.target
         from pyocd.core.memory_map import MemoryType
@@ -136,6 +142,7 @@ def main():
             layout["load_address"], len(blob)))
         assert readback == blob, "algo SRAM readback mismatch"
         print(f"algo loaded ({len(blob)} bytes, readback OK)", flush=True)
+        mark("algo_load")
 
         sectors = list(range(base, base + len(image), 4096))
         chunks = [(base + off, image[off:off + CHUNK])
@@ -151,18 +158,22 @@ def main():
             rc = call_algo(target, layout, layout["pc_init"],
                            [base, 0, 0, layout["static_base"]])
             assert rc == 0, f"Init rc={rc}"
+            mark("init")
             for sector in sectors:
                 rc = call_algo(target, layout, layout["pc_erase_sector"],
                                [sector])
                 assert rc == 0, f"EraseSector 0x{sector:x} rc={rc}"
+            mark("erase")
             for addr, chunk in chunks:
                 target.write_memory_block8(buf, list(chunk))
                 rc = call_algo(target, layout, layout["pc_program_page"],
                                [addr, len(chunk), buf])
                 assert rc == 0, f"ProgramPage 0x{addr:x} rc={rc}"
+            mark("program")
             # Verify by reading back in blocks (pipelined by pyOCD).
             data = bytes(target.read_memory_block8(base, len(image)))
             assert data == image, "verify readback mismatch"
+            mark("verify")
             rc = call_algo(target, layout, layout["pc_unInit"], [0])
             assert rc == 0, f"UnInit rc={rc}"
             target.reset_and_halt()
@@ -170,6 +181,11 @@ def main():
             print("programmed, verified, target running", flush=True)
     finally:
         session.close()
+    mark("done")
+    phases = " ".join(
+        f"{name}={marks[i + 1][1] - t:.1f}s"
+        for i, (name, t) in enumerate(marks[:-1]))
+    print(f"phases: {phases}")
     print(f"round trips: writes={counter.writes} reads={counter.reads} "
           f"elapsed={time.monotonic()-t0:.1f}s")
     print("FAST_FLASH_OK" if not args.dry_run else "DRY_RUN_OK")

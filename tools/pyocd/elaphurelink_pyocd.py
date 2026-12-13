@@ -114,6 +114,11 @@ class ElaphureLinkInterface(Interface):
         else:
             self._sock = _connect_direct(self._host, self._port, 15.0)
         self._sock.settimeout(60.0)
+        # DAP packets are small and latency-sensitive; Nagle would hold
+        # pipelined packets until an ACK arrives (~235 ms over DERP),
+        # serializing bursts that pyOCD meant to pipeline. The board
+        # already sets TCP_NODELAY on its side (tcp_server.c).
+        self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         # elaphureLink handshake
         self._sock.sendall(struct.pack(">III", EL_LINK_IDENTIFIER, 0, 0x10000))
         ident, cmd, ver = struct.unpack(">III", self._recv_exact(12))
