@@ -119,17 +119,21 @@ jobs:
           sleep 8
           kill "$(cat "$GITHUB_WORKSPACE/uart-capture.pid")" 2>/dev/null || true
           sleep 1
-          echo "===== target UART log (decoded) ====="
+          echo "===== target UART raw data (hex dump) ====="
+          xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null || true
+          echo "===== target UART log string ====="
           # Print the raw captured bytes as text; non-printable bytes
           # from bridge backlog show as '.'.
           tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
           echo
           echo "===== capture session output ====="
           cat "$GITHUB_WORKSPACE/uart-capture.out" || true
-          echo "===== raw bytes (hex) ====="
-          xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null | head -50 || true
           # Also put the UART log on the run summary page.
           {
+            echo "## Target UART raw data"
+            echo '```'
+            xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null || true
+            echo '```'
             echo "## Target UART log"
             echo '```'
             tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
