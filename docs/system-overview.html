@@ -307,7 +307,7 @@ footer a{font-weight:600}
     <div class="node core">
       <div class="tag">OVERLAY NETWORK</div>
       <h4>Tailscale tailnet</h4>
-      <p>MicroLink 讓板子成為 tailnet 節點 <span class="mono">daplink-s3</span>（<span class="mono">100.100.67.5</span>）。coordination 協調金鑰與 endpoint，資料走加密隧道。</p>
+      <p>MicroLink 讓板子成為 tailnet 節點 <span class="mono">daplink-s3</span>（<span class="mono">100.x.x.x</span>）。coordination 協調金鑰與 endpoint，資料走加密隧道。</p>
       <div class="ports"><span class="port">UDP 51820</span><span class="port">DERP 香港 region 20</span></div>
     </div>
     <div class="link"><span class="arrow">→</span><span class="lbl">TCP 連線<br>3240 / 1234</span></div>
@@ -380,7 +380,7 @@ footer a{font-weight:600}
       <!-- LAN / board links (blue) -->
       <path d="M802,182 L802,254" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
       <text class="t-link" x="814" y="216" fill="var(--blue)">Wi-Fi · DHCP</text>
-      <text class="t-link" x="814" y="234" fill="var(--blue)">192.168.1.113</text>
+      <text class="t-link" x="814" y="234" fill="var(--blue)">192.168.x.x</text>
       <path d="M772,424 L772,492" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
       <path d="M832,424 L832,492" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
       <text class="t-link" x="760" y="462" text-anchor="end" fill="var(--blue)">SWD</text>
@@ -397,7 +397,7 @@ footer a{font-weight:600}
       <rect class="t-node" x="34" y="404" width="232" height="140" rx="14"/>
       <text class="t-title" x="52" y="434">Muse VM</text>
       <text class="t-sub" x="52" y="456">雲端助理 · 互動式燒錄 / 除錯</text>
-      <text class="t-mono" x="52" y="478">muse · 100.127.132.127</text>
+      <text class="t-mono" x="52" y="478">muse · 100.x.x.x</text>
       <text class="t-sub" x="52" y="500">只有 TCP proxy 通道、無 UDP</text>
       <text class="t-sub" x="52" y="520">→ 永遠 DERP，RTT 約 235 ms</text>
 
@@ -419,12 +419,12 @@ footer a{font-weight:600}
       <rect class="t-node" x="678" y="64" width="248" height="118" rx="14"/>
       <text class="t-title" x="696" y="94">家用路由器 / NAT</text>
       <text class="t-sub" x="696" y="116">LAN 邊界 · 公網 endpoint</text>
-      <text class="t-mono" x="696" y="138">111.242.232.116:51820</text>
+      <text class="t-mono" x="696" y="138">[家中公網 IP]:51820</text>
       <text class="t-sub" x="696" y="158">UDP 51820 forward 可協助 direct</text>
 
       <rect class="t-node core" x="678" y="260" width="248" height="164" rx="14"/>
       <text class="t-title" x="696" y="290">ESP32-S3 DAPLink 板</text>
-      <text class="t-mono" x="696" y="312">daplink-s3 · 100.100.67.5</text>
+      <text class="t-mono" x="696" y="312">daplink-s3 · 100.x.x.x</text>
       <text class="t-sub" x="696" y="334">MicroLink WireGuard · UDP 51820</text>
       <text class="t-mono" x="696" y="356">TCP 3240 elaphureLink DAP</text>
       <text class="t-mono" x="696" y="376">TCP 1234 TCP2UART · USB/IP</text>
@@ -444,7 +444,7 @@ footer a{font-weight:600}
         <div class="topo-m-node"><b>GitHub Public Runner</b>
           <span>美國 · ubuntu · deploy workflow 執行處。經 tailscale/github-action 以 ephemeral 節點加入 tailnet，跑 fast_flash.py。</span></div>
         <div class="topo-m-node"><b>Muse VM</b>
-          <span>雲端助理 · tailnet 節點 <span class="mono">muse / 100.127.132.127</span>。只有 TCP proxy、無 UDP，無法 direct。</span></div>
+          <span>雲端助理 · tailnet 節點 <span class="mono">muse / 100.x.x.x</span>。只有 TCP proxy、無 UDP，無法 direct。</span></div>
       </div>
       <div class="topo-m-link ctrl">coordination（ts2021，虛線 = control plane）<br>只協調金鑰 / endpoint，不傳資料</div>
       <div class="topo-m-zone">
@@ -459,10 +459,10 @@ footer a{font-weight:600}
       <div class="topo-m-zone">
         <div class="z-label">LIN 家 LAN（NAT 後）</div>
         <div class="topo-m-node"><b>家用路由器 / NAT</b>
-          <span>LAN 邊界，板子公網 endpoint <span class="mono">111.242.232.116:51820</span>；UDP 51820 forward 可協助 direct。</span></div>
-        <div class="topo-m-link lan">Wi-Fi · DHCP 192.168.1.113</div>
+          <span>LAN 邊界，板子公網 endpoint <span class="mono">[家中公網 IP]:51820</span>；UDP 51820 forward 可協助 direct。</span></div>
+        <div class="topo-m-link lan">Wi-Fi · DHCP 192.168.x.x</div>
         <div class="topo-m-node core"><b>ESP32-S3 DAPLink 板</b>
-          <span>tailnet 節點 <span class="mono">daplink-s3 / 100.100.67.5</span>，MicroLink WireGuard listen UDP 51820，home DERP 香港。服務：TCP 3240 elaphureLink DAP、TCP 1234 TCP2UART、USB/IP、mDNS <span class="mono">dap.local</span>（LAN 內）。</span></div>
+          <span>tailnet 節點 <span class="mono">daplink-s3 / 100.x.x.x</span>，MicroLink WireGuard listen UDP 51820，home DERP 香港。服務：TCP 3240 elaphureLink DAP、TCP 1234 TCP2UART、USB/IP、mDNS <span class="mono">dap.local</span>（LAN 內）。</span></div>
         <div class="topo-m-link lan">SWD（SWDIO GPIO11 / SWCLK GPIO12 / nRESET GPIO13）<br>UART（GPIO17/18 → TCP2UART）</div>
         <div class="topo-m-node"><b>MCU Target Board</b>
           <span>Nuvoton M2L31KIDAE，燒錄目標，UART log 經板子回傳。</span></div>
@@ -483,7 +483,7 @@ footer a{font-weight:600}
   <div class="path-grid">
     <div class="path-card direct">
       <h3><span class="tag">PATH A · RUNNER DIRECT</span>GitHub Runner 打洞直連</h3>
-      <p>Runner 與板子經 coordination 交換 endpoint 後，雙方朝對方發 UDP 打洞，WireGuard 封包直達板子公網 endpoint <span class="mono">111.242.232.116:51820</span>，RTT 147–175 ms，fast_flash 約 20.7–23.1 秒。</p>
+      <p>Runner 與板子經 coordination 交換 endpoint 後，雙方朝對方發 UDP 打洞，WireGuard 封包直達板子公網 endpoint <span class="mono">[家中公網 IP]:51820</span>，RTT 147–175 ms，fast_flash 約 20.7–23.1 秒。</p>
     </div>
     <div class="path-card derp">
       <h3><span class="tag">PATH B · DERP 中繼</span>Runner 退回中繼 / Muse VM 唯一路徑</h3>
@@ -491,7 +491,7 @@ footer a{font-weight:600}
     </div>
     <div class="path-card lan">
       <h3><span class="tag">PATH C · LAN 內</span>人在家裡時</h3>
-      <p>同 LAN 可直接用 mDNS <span class="mono">dap.local</span> 或 <span class="mono">192.168.1.113</span> 連 TCP 3240/1234，不經 tailnet；板子伺服器 bind any-address，LAN 與 tailnet 兩個介面同時可連。</p>
+      <p>同 LAN 可直接用 mDNS <span class="mono">dap.local</span> 或 <span class="mono">192.168.x.x</span> 連 TCP 3240/1234，不經 tailnet；板子伺服器 bind any-address，LAN 與 tailnet 兩個介面同時可連。</p>
     </div>
   </div>
 </section>
@@ -544,7 +544,7 @@ footer a{font-weight:600}
     <p>官方 Tailscale client 是 Go 寫的，跑不進 ESP32。MicroLink 是社群用 C 重寫的相容實作：講同一套 ts2021 coordination 協定、WireGuard 資料通道、DERP 中繼與 DISCO/STUN 打洞，讓微控制器能以正式節點身分加入 tailnet。</p>
     <table>
       <tr><th>項目</th><th>內容</th></tr>
-      <tr><td>網路介面</td><td>註冊一張真的 lwIP netif，位址在 <code>100.64.0.0/10</code> CGNAT 段；板子為 <code>daplink-s3</code> / <code>100.100.67.5</code></td></tr>
+      <tr><td>網路介面</td><td>註冊一張真的 lwIP netif，位址在 <code>100.64.0.0/10</code> CGNAT 段；板子為 <code>daplink-s3</code> / <code>100.x.x.x</code></td></tr>
       <tr><td>路由行為</td><td>不改 default netif——一般上網流量照走 Wi-Fi，只有 tailnet 位址走 WireGuard</td></tr>
       <tr><td>Home DERP</td><td>香港 region 20（台灣沒有官方 DERP，最近就是香港）</td></tr>
       <tr><td>整合改動</td><td><code>main.c</code> 在 wifi_init 後啟動 MicroLink；sdkconfig 開 PSRAM（octal）、加大 socket 數、mbedTLS 啟用 ChaCha20-Poly1305</td></tr>
@@ -627,7 +627,7 @@ footer a{font-weight:600}
   <div class="card">
     <div class="sub-head"><div class="sub-badge">7</div>
       <div><h3 style="margin:0">雲端 VM 通道限制 — 永遠走 DERP</h3>
-      <p class="role">助理 VM 加入 tailnet（muse · 100.127.132.127），但只有 TCP proxy、無 UDP</p></div>
+      <p class="role">助理 VM 加入 tailnet（muse · 100.x.x.x），但只有 TCP proxy、無 UDP</p></div>
     </div>
     <p>WireGuard 的 direct 連線靠 UDP。助理 VM 的網路通道只提供 TCP proxy、沒有 UDP 出口，所以它與板子之間永遠打不了洞、永遠經香港 DERP 中繼，RTT 約 235 ms。這不是設定問題，是通道的先天限制。</p>
     <div class="callout warn"><strong>實際影響：</strong>從 VM 燒錄約 46–61 秒級，GitHub runner 因為能走 UDP、可以打通 direct，同樣的燒錄只要 20 秒級。所以「燒錄慢」先分清楚是路徑問題（RTT × round trip 數）還是工具問題——fast_flash 減少 round trip 次數，對兩種路徑都有效。</div>
