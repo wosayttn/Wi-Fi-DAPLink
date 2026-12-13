@@ -43,6 +43,7 @@
 
 #include "mdns.h"
 #include "microlink.h"
+#include "esp_mac.h"
 
 extern void DAP_Setup(void);
 extern void DAP_Thread(void *argument);
@@ -67,28 +68,68 @@ void mdns_setup() {
         return;
     }
 
+    /* Hostname carries the Wi-Fi MAC suffix (same suffix as the
+     * MicroLink device name) so multiple boards can share one LAN
+     * and one firmware image: dap-a1b2c3.local */
+    static char hostname[32];
+    static char instance[40];
+    uint8_t mac[6] = {0};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(hostname, sizeof(hostname), "%s-%02x%02x%02x",
+             MDNS_HOSTNAME, mac[3], mac[4], mac[5]);
+    snprintf(instance, sizeof(instance), "%s %02x%02x%02x",
+             MDNS_INSTANCE, mac[3], mac[4], mac[5]);
+
     // set mDNS hostname
-    ret = mdns_hostname_set(MDNS_HOSTNAME);
+    ret = mdns_hostname_set(hostname);
     if (ret != ESP_OK) {
         ESP_LOGW(MDNS_TAG, "mDNS set hostname failed:%d", ret);
         return;
     }
-    ESP_LOGI(MDNS_TAG, "mDNS hostname set to: [%s]", MDNS_HOSTNAME);
+    ESP_LOGI(MDNS_TAG, "mDNS hostname set to: [%s.local]", hostname);
 
     // set default mDNS instance name
-    ret = mdns_instance_name_set(MDNS_INSTANCE);
+    ret = mdns_instance_name_set(instance);
     if (ret != ESP_OK) {
         ESP_LOGW(MDNS_TAG, "mDNS set instance name failed:%d", ret);
         return;
     }
-    ESP_LOGI(MDNS_TAG, "mDNS instance name set to: [%s]", MDNS_INSTANCE);
+    ESP_LOGI(MDNS_TAG, "mDNS instance name set to: [%s]", instance);
+}
+
+static const char *microlink_state_name(microlink_state_t state)
+{
+    switch (state) {
+    case ML_STATE_IDLE:         return "IDLE";
+    case ML_STATE_WIFI_WAIT:    return "WIFI_WAIT";
+    case ML_STATE_CONNECTING:   return "CONNECTING";
+    case ML_STATE_REGISTERING:  return "REGISTERING";
+    case ML_STATE_CONNECTED:    return "CONNECTED";
+    case ML_STATE_RECONNECTING: return "RECONNECTING";
+    case ML_STATE_ERROR:        return "ERROR";
+    case ML_STATE_AUTH_FAILED:  return "AUTH_FAILED";
+    case ML_STATE_NEEDS_LOGIN:  return "NEEDS_LOGIN";
+    default:                    return "UNKNOWN";
+    }
 }
 
 static void microlink_state_cb(microlink_t *ml, microlink_state_t state,
                                void *user_data)
 {
-    (void)ml;
     (void)user_data;
+    ESP_LOGI("MICROLINK", "state: %s (%d)", microlink_state_name(state),
+             (int)state);
+    if (state == ML_STATE_NEEDS_LOGIN) {
+        char url[MICROLINK_AUTH_URL_MAX];
+        if (microlink_get_auth_url(ml, url, sizeof(url)) == ESP_OK) {
+            ESP_LOGW("MICROLINK",
+                     "Login required: open this URL to add this device "
+                     "to your tailnet:\n%s", url);
+        } else {
+            ESP_LOGW("MICROLINK",
+                     "Login required, but auth URL is not available yet");
+        }
+    }
     led_status_set_link_state(state == ML_STATE_CONNECTED);
 }
 
@@ -143,11 +184,16 @@ void app_main() {
     /* MicroLink: join the tailnet so DAP (3240) and UART bridge (1234)
      * are reachable remotely. Servers bind INADDR_ANY, so they answer on
      * the tailnet address once the WireGuard netif is up. Auth key empty:
-     * node keys persist in NVS from first interactive login. */
+     * node keys persist in NVS from first interactive login.
+     * Device name = CONFIG_ML_DEVICE_NAME + "-" + Wi-Fi MAC suffix
+     * (microlink_default_device_name), so one firmware image serves
+     * every board without name collisions on the tailnet. */
     {
+        const char *device_name = microlink_default_device_name();
+        ESP_LOGI("MICROLINK", "device name: %s", device_name);
         microlink_config_t ml_config = {
             .auth_key = CONFIG_ML_TAILSCALE_AUTH_KEY,
-            .device_name = CONFIG_ML_DEVICE_NAME,
+            .device_name = device_name,
             .enable_derp = true,
             .enable_stun = true,
             .enable_disco = true,

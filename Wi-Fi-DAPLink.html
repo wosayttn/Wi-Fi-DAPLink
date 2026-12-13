@@ -1,11 +1,34 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YD-ESP32S3 無線 CMSIS-DAP 使用手冊</title>
-  <style>
-    :root {
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi DAPLink 使用手冊與系統整理</title>
+<style>
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; background: #e8eef4; }
+  .doc-topbar { position: sticky; top: 0; z-index: 1000; background: #0f2233; color: #e6f0f7;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+  .doc-topbar .doc-title { font-weight: 700; font-size: 15px; margin-right: auto; }
+  .doc-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .doc-tab-btn { appearance: none; border: 1px solid #33526b; background: #16293c; color: #cfe0ee;
+    padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .doc-tab-btn:hover { background: #1d3a52; }
+  .doc-tab-btn.active { background: #0077b6; border-color: #0077b6; color: #fff; }
+  .doc-panel { display: none; }
+  .doc-panel.active { display: block; }
+  .doc-crosslink { max-width: 1100px; margin: 0 auto; padding: 14px 20px 26px; font-size: 14px; color: #475569; }
+  .doc-crosslink a { color: #0077b6; }
+  @media (max-width: 640px) {
+    .doc-topbar .doc-title { font-size: 13px; width: 100%; margin-right: 0; }
+    .doc-tab-btn { padding: 7px 12px; font-size: 13px; }
+  }
+
+/* ===== 使用手冊 (scoped) ===== */
+#panel-manual {
       --bg: #f6f8fb;
       --surface: #ffffff;
       --surface-alt: #f1f5f9;
@@ -23,25 +46,21 @@
       --radius: 14px;
       --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
     }
-
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
+#panel-manual * { box-sizing: border-box; }
+#panel-manual { scroll-behavior: smooth; }
+#panel-manual {
       margin: 0;
       font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.65;
     }
-
-    .wrap {
+#panel-manual .wrap {
       max-width: 980px;
       margin: 0 auto;
       padding: 28px 20px 64px;
     }
-
-    /* Header */
-    .hero {
+#panel-manual .hero {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
       color: #fff;
       border-radius: 18px;
@@ -49,22 +68,22 @@
       box-shadow: var(--shadow);
       margin-bottom: 22px;
     }
-    .hero h1 {
+#panel-manual .hero h1 {
       margin: 0 0 8px;
       font-size: 1.75rem;
       letter-spacing: 0.3px;
     }
-    .hero p {
+#panel-manual .hero p {
       margin: 0 0 18px;
       color: #cbd5e1;
       font-size: 0.96rem;
     }
-    .badges {
+#panel-manual .badges {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
     }
-    .badge {
+#panel-manual .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -76,14 +95,12 @@
       color: #f8fafc;
       border: 1px solid rgba(255, 255, 255, 0.2);
     }
-    .badge.ok {
+#panel-manual .badge.ok {
       background: rgba(34, 197, 94, 0.22);
       border-color: rgba(74, 222, 128, 0.45);
       color: #dcfce7;
     }
-
-    /* Tabs Navigation */
-    .tabs {
+#panel-manual .tabs {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -97,7 +114,7 @@
       top: 10px;
       z-index: 20;
     }
-    .tab-btn {
+#panel-manual .tab-btn {
       appearance: none;
       border: none;
       background: transparent;
@@ -113,41 +130,38 @@
       align-items: center;
       gap: 6px;
     }
-    .tab-btn:hover {
+#panel-manual .tab-btn:hover {
       color: var(--accent);
       background: var(--accent-soft);
     }
-    .tab-btn.active {
+#panel-manual .tab-btn.active {
       background: var(--accent);
       color: #fff;
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
     }
-    .tab-badge {
+#panel-manual .tab-badge {
       font-size: 0.72rem;
       padding: 1px 6px;
       border-radius: 999px;
       background: rgba(22, 163, 74, 0.15);
       color: #15803d;
     }
-    .tab-btn.active .tab-badge {
+#panel-manual .tab-btn.active .tab-badge {
       background: rgba(255, 255, 255, 0.22);
       color: #fff;
     }
-
-    .tab-panel {
+#panel-manual .tab-panel {
       display: none;
-      animation: fadeIn 0.18s ease;
+      animation: fadeIn-manual 0.18s ease;
     }
-    .tab-panel.active {
+#panel-manual .tab-panel.active {
       display: block;
     }
-    @keyframes fadeIn {
+@keyframes fadeIn-manual {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
-    /* Card */
-    .card {
+#panel-manual .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -155,14 +169,14 @@
       margin-bottom: 18px;
       box-shadow: var(--shadow);
     }
-    .card h2 {
+#panel-manual .card h2 {
       margin: 0 0 14px;
       font-size: 1.2rem;
       display: flex;
       align-items: center;
       gap: 10px;
     }
-    .step-num {
+#panel-manual .step-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -175,48 +189,44 @@
       font-weight: 700;
       flex-shrink: 0;
     }
-
-    /* Steps grid */
-    .steps {
+#panel-manual .steps {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
       gap: 12px;
     }
-    .step-box {
+#panel-manual .step-box {
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px 16px;
     }
-    .step-box .title {
+#panel-manual .step-box .title {
       font-weight: 700;
       font-size: 0.95rem;
       margin-bottom: 6px;
       color: var(--text);
     }
-    .step-box p {
+#panel-manual .step-box p {
       margin: 0;
       font-size: 0.88rem;
       color: var(--muted);
     }
-
-    /* Tables */
-    .grid-2 {
+#panel-manual .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 16px;
     }
-    table {
+#panel-manual table {
       width: 100%;
       border-collapse: collapse;
       font-size: 0.92rem;
     }
-    th, td {
+#panel-manual th, #panel-manual td {
       padding: 9px 12px;
       border-bottom: 1px solid var(--border);
       text-align: left;
     }
-    th {
+#panel-manual th {
       background: var(--surface-alt);
       color: var(--muted);
       font-weight: 700;
@@ -224,8 +234,8 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
-    tr:last-child td { border-bottom: none; }
-    .pin {
+#panel-manual tr:last-child td { border-bottom: none; }
+#panel-manual .pin {
       display: inline-block;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       font-weight: 700;
@@ -235,25 +245,23 @@
       border-radius: 6px;
       font-size: 0.86rem;
     }
-    .pin.pwr {
+#panel-manual .pin.pwr {
       background: #fef2f2;
       color: #dc2626;
     }
-    .pin.gnd {
+#panel-manual .pin.gnd {
       background: #f1f5f9;
       color: #334155;
     }
-    .pin.rst {
+#panel-manual .pin.rst {
       background: #fff7ed;
       color: #c2410c;
     }
-    .pin.uart {
+#panel-manual .pin.uart {
       background: #f0fdfa;
       color: #0f766e;
     }
-
-    /* Visual Board Pinout */
-    .legend {
+#panel-manual .legend {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
@@ -261,7 +269,7 @@
       font-size: 0.84rem;
       font-weight: 600;
     }
-    .legend-item {
+#panel-manual .legend-item {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -270,21 +278,20 @@
       border: 1px solid var(--border);
       background: var(--surface);
     }
-    .dot {
+#panel-manual .dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
       display: inline-block;
     }
-    .dot.swd { background: #2563eb; }
-    .dot.rst { background: #ea580c; }
-    .dot.vcc { background: #dc2626; }
-    .dot.gnd { background: #334155; }
-    .dot.uart { background: #0d9488; }
-    .dot.jtag { background: #7c3aed; }
-    .dot.nc { background: #94a3b8; }
-
-    .board-diagram {
+#panel-manual .dot.swd { background: #2563eb; }
+#panel-manual .dot.rst { background: #ea580c; }
+#panel-manual .dot.vcc { background: #dc2626; }
+#panel-manual .dot.gnd { background: #334155; }
+#panel-manual .dot.uart { background: #0d9488; }
+#panel-manual .dot.jtag { background: #7c3aed; }
+#panel-manual .dot.nc { background: #94a3b8; }
+#panel-manual .board-diagram {
       overflow-x: auto;
       padding: 16px 8px;
       background: #f8fafc;
@@ -292,7 +299,7 @@
       border-radius: 12px;
       margin-bottom: 14px;
     }
-    .board-grid {
+#panel-manual .board-grid {
       display: grid;
       grid-template-columns: minmax(220px, 1fr) 170px minmax(220px, 1fr);
       gap: 0;
@@ -300,12 +307,12 @@
       min-width: 630px;
       margin: 0 auto;
     }
-    .pin-col {
+#panel-manual .pin-col {
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
-    .pin-row {
+#panel-manual .pin-row {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -313,16 +320,15 @@
       font-size: 0.8rem;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     }
-    .pin-col.left .pin-row { justify-content: flex-end; }
-    .pin-col.right .pin-row { justify-content: flex-start; }
-
-    .pnum {
+#panel-manual .pin-col.left .pin-row { justify-content: flex-end; }
+#panel-manual .pin-col.right .pin-row { justify-content: flex-start; }
+#panel-manual .pnum {
       color: #94a3b8;
       font-size: 0.72rem;
       min-width: 18px;
       text-align: center;
     }
-    .psilk {
+#panel-manual .psilk {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -335,7 +341,7 @@
       color: #1e293b;
       border: 1px solid #cbd5e1;
     }
-    .ptag {
+#panel-manual .ptag {
       display: inline-flex;
       align-items: center;
       padding: 2px 7px;
@@ -345,34 +351,27 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .ptag.muted {
+#panel-manual .ptag.muted {
       font-weight: 500;
       color: #64748b;
       background: transparent;
       padding: 0 2px;
     }
-    .pin-row.hl-swd .psilk { background: #2563eb; color: #fff; border-color: #1d4ed8; }
-    .pin-row.hl-swd .ptag { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
-
-    .pin-row.hl-rst .psilk { background: #ea580c; color: #fff; border-color: #c2410c; }
-    .pin-row.hl-rst .ptag { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
-
-    .pin-row.hl-vcc .psilk { background: #dc2626; color: #fff; border-color: #b91c1c; }
-    .pin-row.hl-vcc .ptag { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
-    .pin-row.hl-gnd .psilk { background: #334155; color: #fff; border-color: #1e293b; }
-    .pin-row.hl-gnd .ptag { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; }
-
-    .pin-row.hl-jtag .psilk { background: #7c3aed; color: #fff; border-color: #6d28d9; }
-    .pin-row.hl-jtag .ptag { background: #f3e8ff; color: #6d28d9; border: 1px solid #d8b4fe; }
-
-    .pin-row.hl-uart .psilk { background: #0d9488; color: #fff; border-color: #0f766e; }
-    .pin-row.hl-uart .ptag { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
-
-    .pin-row.hl-nc .psilk { background: #f1f5f9; color: #94a3b8; border-style: dashed; }
-    .pin-row.hl-nc .ptag { color: #94a3b8; font-weight: 500; }
-
-    .pcb {
+#panel-manual .pin-row.hl-swd .psilk { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+#panel-manual .pin-row.hl-swd .ptag { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+#panel-manual .pin-row.hl-rst .psilk { background: #ea580c; color: #fff; border-color: #c2410c; }
+#panel-manual .pin-row.hl-rst .ptag { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+#panel-manual .pin-row.hl-vcc .psilk { background: #dc2626; color: #fff; border-color: #b91c1c; }
+#panel-manual .pin-row.hl-vcc .ptag { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+#panel-manual .pin-row.hl-gnd .psilk { background: #334155; color: #fff; border-color: #1e293b; }
+#panel-manual .pin-row.hl-gnd .ptag { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; }
+#panel-manual .pin-row.hl-jtag .psilk { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+#panel-manual .pin-row.hl-jtag .ptag { background: #f3e8ff; color: #6d28d9; border: 1px solid #d8b4fe; }
+#panel-manual .pin-row.hl-uart .psilk { background: #0d9488; color: #fff; border-color: #0f766e; }
+#panel-manual .pin-row.hl-uart .ptag { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
+#panel-manual .pin-row.hl-nc .psilk { background: #f1f5f9; color: #94a3b8; border-style: dashed; }
+#panel-manual .pin-row.hl-nc .ptag { color: #94a3b8; font-weight: 500; }
+#panel-manual .pcb {
       margin: 0 10px;
       background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
       border-radius: 10px;
@@ -384,7 +383,7 @@
       padding: 6px 8px 6px;
       position: relative;
     }
-    .pcb-antenna {
+#panel-manual .pcb-antenna {
       width: 112px;
       height: 36px;
       margin-top: -14px;
@@ -399,7 +398,7 @@
       font-weight: 700;
       letter-spacing: 0.5px;
     }
-    .pcb-shield {
+#panel-manual .pcb-shield {
       width: 116px;
       height: 175px;
       margin-top: 2px;
@@ -416,7 +415,7 @@
       line-height: 1.4;
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
     }
-    .pcb-mid {
+#panel-manual .pcb-mid {
       width: 100%;
       flex: 1;
       display: flex;
@@ -425,25 +424,25 @@
       padding: 10px 4px;
       gap: 10px;
     }
-    .pcb-mid-top {
+#panel-manual .pcb-mid-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
     }
-    .pcb-label {
+#panel-manual .pcb-label {
       font-size: 0.7rem;
       color: #94a3b8;
       text-align: left;
       line-height: 1.4;
     }
-    .pcb-btns-vert {
+#panel-manual .pcb-btns-vert {
       display: flex;
       flex-direction: column;
       gap: 14px;
       align-items: center;
     }
-    .pcb-btn {
+#panel-manual .pcb-btn {
       width: 48px;
       text-align: center;
       font-size: 0.66rem;
@@ -455,13 +454,13 @@
       border: 1.5px solid #94a3b8;
       box-shadow: inset 0 0 0 2px #1e293b;
     }
-    .pcb-chips {
+#panel-manual .pcb-chips {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 0 4px;
     }
-    .pcb-led2812 {
+#panel-manual .pcb-led2812 {
       width: 38px;
       height: 38px;
       border-radius: 5px;
@@ -476,7 +475,7 @@
       font-weight: 800;
       line-height: 1.15;
     }
-    .pcb-ic {
+#panel-manual .pcb-ic {
       width: 44px;
       height: 44px;
       border-radius: 4px;
@@ -491,7 +490,7 @@
       font-weight: 700;
       line-height: 1.15;
     }
-    .pcb-usbs {
+#panel-manual .pcb-usbs {
       display: flex;
       justify-content: space-between;
       width: 100%;
@@ -499,7 +498,7 @@
       margin-top: auto;
       margin-bottom: -10px;
     }
-    .pcb-usb {
+#panel-manual .pcb-usb {
       flex: 1;
       text-align: center;
       font-size: 0.72rem;
@@ -511,35 +510,32 @@
       border: 1.5px solid #e2e8f0;
       line-height: 1.2;
     }
-
-    details.pin-details {
+#panel-manual details.pin-details {
       margin-top: 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface);
       padding: 10px 14px;
     }
-    details.pin-details summary {
+#panel-manual details.pin-details summary {
       cursor: pointer;
       font-weight: 700;
       font-size: 0.92rem;
       color: var(--accent);
       user-select: none;
     }
-    details.pin-details table {
+#panel-manual details.pin-details table {
       margin-top: 10px;
       font-size: 0.84rem;
     }
-    details.pin-details th, details.pin-details td {
+#panel-manual details.pin-details th, #panel-manual details.pin-details td {
       padding: 6px 8px;
     }
-
-    /* Code blocks */
-    .code-wrap {
+#panel-manual .code-wrap {
       position: relative;
       margin: 10px 0 14px;
     }
-    pre {
+#panel-manual pre {
       margin: 0;
       background: var(--code-bg);
       color: var(--code-text);
@@ -551,7 +547,7 @@
       font-size: 0.87rem;
       line-height: 1.55;
     }
-    .copy-btn {
+#panel-manual .copy-btn {
       position: absolute;
       top: 8px;
       right: 8px;
@@ -564,8 +560,8 @@
       cursor: pointer;
       transition: background 0.15s;
     }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
-    code {
+#panel-manual .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+#panel-manual code {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       background: var(--surface-alt);
       padding: 2px 6px;
@@ -573,14 +569,12 @@
       font-size: 0.88em;
       color: #1e293b;
     }
-    pre code {
+#panel-manual pre code {
       background: transparent;
       padding: 0;
       color: inherit;
     }
-
-    /* Callouts */
-    .note {
+#panel-manual .note {
       padding: 12px 15px;
       border-radius: 10px;
       font-size: 0.9rem;
@@ -588,35 +582,281 @@
       border-left: 4px solid var(--accent);
       background: var(--accent-soft);
     }
-    .note.warn {
+#panel-manual .note.warn {
       border-left-color: var(--warn);
       background: var(--warn-soft);
     }
-    .note.ok {
+#panel-manual .note.ok {
       border-left-color: var(--ok);
       background: var(--ok-soft);
     }
-
-    ul.clean {
+#panel-manual ul.clean {
       margin: 6px 0 0;
       padding-left: 20px;
     }
-    ul.clean li {
+#panel-manual ul.clean li {
       margin-bottom: 6px;
       font-size: 0.93rem;
     }
-
-    footer {
+#panel-manual footer {
       text-align: center;
       color: var(--muted);
       font-size: 0.83rem;
       margin-top: 28px;
     }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-  </style>
+#panel-manual a { color: var(--accent); text-decoration: none; }
+#panel-manual a:hover { text-decoration: underline; }
+/* ===== 系統架構與原理 (scoped) ===== */
+#panel-overview {
+  --bg:#eef3f6; --surface:#ffffff; --surface2:#e3ecf1; --ink:#10202e; --muted:#52687a;
+  --line:#c9d8e2; --accent:#0077b6; --accent-ink:#005f8f; --cyan:#00a6c8;
+  --red:#d92d20; --amber:#dc8a00; --blue:#2563eb; --violet:#7c3aed; --green:#12805c;
+  --code-bg:#0d1b29; --code-ink:#cfe8f5; --shadow:0 10px 30px rgba(16,48,72,.10);
+  --radius:16px;
+}
+@media (prefers-color-scheme:dark) {
+#panel-overview {
+    --bg:#0a141f; --surface:#111f2e; --surface2:#16293c; --ink:#e6f0f7; --muted:#9db4c6;
+    --line:#27435c; --accent:#38b6e3; --accent-ink:#7fd3f2; --cyan:#2dd4ee;
+    --red:#ff6b5e; --amber:#ffb224; --blue:#6ea8ff; --violet:#b18cff; --green:#3ecf9a;
+    --code-bg:#060d16; --code-ink:#cfe8f5; --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+}
+#panel-overview * {box-sizing:border-box}
+#panel-overview {scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce) {
+#panel-overview {scroll-behavior:auto}
+#panel-overview * {animation:none!important;transition:none!important}
+}
+#panel-overview {margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  line-height:1.75;font-size:16px;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+#panel-overview .mono, #panel-overview code {font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+#panel-overview code {font-size:.88em;background:var(--surface2);padding:.08em .38em;border-radius:6px;word-break:break-all}
+#panel-overview a {color:var(--accent-ink);text-underline-offset:3px}
+#panel-overview button, #panel-overview summary {min-height:40px}
+#panel-overview .wrap {max-width:1180px;margin:0 auto;padding:0 20px 72px}
+#panel-overview .hero {padding:44px 0 8px}
+#panel-overview .hero .date {font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.14em;color:var(--accent-ink);font-weight:700}
+#panel-overview .hero h1 {font-size:clamp(30px,5.4vw,52px);line-height:1.22;margin:10px 0 14px;font-weight:900;letter-spacing:.01em}
+#panel-overview .hero h1 .hl {color:var(--accent)}
+#panel-overview .hero p.lead {font-size:clamp(16px,2.2vw,19px);color:var(--muted);max-width:820px;margin:0 0 20px}
+#panel-overview .pills {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+#panel-overview .pill {display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);font-size:13.5px;font-weight:600}
+#panel-overview .pill .dot {width:9px;height:9px;border-radius:50%;background:var(--green);flex:none}
+#panel-overview .pill.warn .dot {background:var(--amber)}
+#panel-overview .stats {display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 8px}
+#panel-overview .stat {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+#panel-overview .stat .v {font-family:"JetBrains Mono",monospace;font-size:clamp(22px,3.4vw,32px);font-weight:700;line-height:1.15;color:var(--accent-ink)}
+#panel-overview .stat .v small {font-size:.55em;color:var(--muted);font-weight:600}
+#panel-overview .stat .k {font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+@media(max-width:820px) {
+#panel-overview .stats {grid-template-columns:repeat(2,1fr)}
+}
+#panel-overview .layout {display:grid;grid-template-columns:218px minmax(0,1fr);gap:36px;align-items:start;margin-top:26px}
+#panel-overview nav.toc {position:sticky;top:18px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 10px;box-shadow:var(--shadow)}
+#panel-overview nav.toc .toc-title {font-size:12.5px;font-weight:700;letter-spacing:.12em;color:var(--muted);padding:2px 12px 8px}
+#panel-overview nav.toc a {display:flex;align-items:center;gap:9px;min-height:38px;padding:6px 12px;border-radius:10px;
+  color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:500;line-height:1.4}
+#panel-overview nav.toc a .n {font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--muted);flex:none}
+#panel-overview nav.toc a:hover {background:var(--surface2)}
+#panel-overview nav.toc a.active {background:var(--surface2);color:var(--accent-ink);font-weight:700}
+#panel-overview nav.toc a.active .n {color:var(--accent-ink)}
+@media(max-width:900px) {
+#panel-overview .layout {grid-template-columns:minmax(0,1fr)}
+#panel-overview nav.toc {position:static;padding:12px}
+#panel-overview nav.toc .toc-links {display:flex;flex-wrap:wrap;gap:6px}
+#panel-overview nav.toc a {border:1px solid var(--line);min-height:40px}
+}
+#panel-overview section {scroll-margin-top:22px;margin-bottom:44px}
+#panel-overview h2 {font-size:clamp(23px,3.4vw,31px);font-weight:900;line-height:1.3;margin:0 0 6px}
+#panel-overview h2 .no {font-family:"JetBrains Mono",monospace;color:var(--accent);font-size:.72em;margin-right:10px;vertical-align:2px}
+#panel-overview .sec-sub {color:var(--muted);margin:0 0 20px;max-width:760px}
+#panel-overview h3 {font-size:18px;font-weight:700;margin:22px 0 8px}
+#panel-overview p {margin:0 0 12px}
+#panel-overview ul {margin:0 0 12px;padding-left:22px}
+#panel-overview li {margin-bottom:5px}
+#panel-overview .card {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 24px;box-shadow:var(--shadow);margin-bottom:16px}
+@media(max-width:560px) {
+#panel-overview .card {padding:18px 16px}
+}
+#panel-overview .callout {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface2);
+  padding:16px 20px;margin:16px 0}
+#panel-overview .callout strong:first-child {color:var(--accent-ink)}
+#panel-overview .callout.warn strong:first-child {color:var(--amber)}
+#panel-overview table {width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:14.5px}
+#panel-overview th, #panel-overview td {text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+#panel-overview th {font-weight:700;color:var(--muted);font-size:13px;letter-spacing:.04em;white-space:nowrap}
+#panel-overview td:first-child {font-weight:600;white-space:nowrap}
+@media(max-width:640px) {
+#panel-overview table, #panel-overview thead, #panel-overview tbody, #panel-overview tr, #panel-overview th, #panel-overview td {display:block}
+#panel-overview thead {display:none}
+#panel-overview tr {border-bottom:1px solid var(--line);padding:8px 0}
+#panel-overview th, #panel-overview td {border-bottom:none;padding:2px 0;white-space:normal}
+#panel-overview td:first-child {color:var(--accent-ink)}
+}
+#panel-overview .arch {display:grid;grid-template-columns:1fr auto 1.15fr auto 1.3fr auto 1fr;align-items:stretch;gap:0;margin:8px 0 4px}
+#panel-overview .node {background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+#panel-overview .node.core {border-color:var(--accent)}
+#panel-overview .node .tag {font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;color:var(--accent-ink);font-weight:700}
+#panel-overview .node h4 {margin:5px 0 6px;font-size:16.5px;line-height:1.4}
+#panel-overview .node p {font-size:13px;color:var(--muted);margin:0;line-height:1.65}
+#panel-overview .node .ports {margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+#panel-overview .port {font-family:"JetBrains Mono",monospace;font-size:11.5px;font-weight:700;background:var(--surface2);
+  border:1px solid var(--line);border-radius:7px;padding:2px 8px}
+#panel-overview .link {display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px;min-width:74px;text-align:center}
+#panel-overview .link .arrow {font-size:22px;color:var(--accent);line-height:1;font-weight:700}
+#panel-overview .link .lbl {font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:5px;font-weight:600}
+#panel-overview .return-path {margin-top:14px;border:1.5px dashed var(--line);border-radius:var(--radius);
+  padding:13px 18px;font-size:14px;background:var(--surface)}
+#panel-overview .return-path .mono {color:var(--accent-ink);font-weight:700}
+@media(max-width:900px) {
+#panel-overview .arch {grid-template-columns:minmax(0,1fr)}
+#panel-overview .link {flex-direction:row;gap:10px;padding:8px 0;min-width:0}
+#panel-overview .link .arrow {transform:rotate(90deg)}
+#panel-overview .link .lbl {margin-top:0}
+}
+#panel-overview .topo-wrap {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+#panel-overview .topo-svg {width:100%;height:auto;display:block}
+#panel-overview .topo-svg text {font-family:"Noto Sans TC",system-ui,sans-serif;fill:var(--ink)}
+#panel-overview .topo-svg .zone {fill:var(--surface2);fill-opacity:.45;stroke:var(--line);stroke-width:1.5;stroke-dasharray:7 6}
+#panel-overview .topo-svg .zone-label {font-size:13px;font-weight:900;letter-spacing:.08em;fill:var(--muted)}
+#panel-overview .topo-svg .t-node {fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+#panel-overview .topo-svg .t-node.core {stroke:var(--accent);stroke-width:2}
+#panel-overview .topo-svg .t-title {font-size:16px;font-weight:900}
+#panel-overview .topo-svg .t-sub {font-size:12px;fill:var(--muted)}
+#panel-overview .topo-svg .t-mono {font-family:"JetBrains Mono",monospace;font-size:11.5px;fill:var(--muted)}
+#panel-overview .topo-svg .t-link {font-size:11.5px;font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+#panel-overview .topo-legend {display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 2px 0;font-size:13.5px;color:var(--muted)}
+#panel-overview .topo-legend span {display:inline-flex;align-items:center;gap:8px}
+#panel-overview .topo-legend i {display:inline-block;width:30px;border-top:3px solid var(--muted);flex:none}
+#panel-overview .topo-legend .lg-direct i {border-color:var(--green)}
+#panel-overview .topo-legend .lg-derp i {border-color:var(--amber)}
+#panel-overview .topo-legend .lg-lan i {border-color:var(--blue)}
+#panel-overview .topo-legend .lg-ctrl i {border-top-style:dashed;border-color:var(--muted)}
+#panel-overview .path-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+@media(max-width:820px) {
+#panel-overview .path-grid {grid-template-columns:1fr}
+}
+#panel-overview .path-card {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+#panel-overview .path-card h3 {margin:0 0 6px;font-size:15.5px}
+#panel-overview .path-card h3 .tag {font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+#panel-overview .path-card.direct h3 .tag {color:var(--green)}
+#panel-overview .path-card.derp h3 .tag {color:var(--amber)}
+#panel-overview .path-card.lan h3 .tag {color:var(--blue)}
+#panel-overview .path-card p {font-size:14px;color:var(--muted);margin:0}
+#panel-overview .topo-mobile {display:none}
+@media(max-width:760px) {
+#panel-overview .topo-svg {display:none}
+#panel-overview .topo-mobile {display:block}
+#panel-overview .topo-wrap {padding:14px}
+}
+#panel-overview .topo-m-zone {border:1.5px dashed var(--line);border-radius:14px;padding:12px;background:var(--surface2)}
+#panel-overview .topo-m-zone+.topo-m-zone {margin-top:0}
+#panel-overview .topo-m-zone .z-label {font-size:12px;font-weight:900;letter-spacing:.1em;color:var(--muted);margin-bottom:10px}
+#panel-overview .topo-m-node {background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+#panel-overview .topo-m-node.core {border-color:var(--accent)}
+#panel-overview .topo-m-node+.topo-m-node {margin-top:10px}
+#panel-overview .topo-m-node b {display:block;font-size:15px;line-height:1.45}
+#panel-overview .topo-m-node span {font-size:13px;color:var(--muted);line-height:1.6;display:block}
+#panel-overview .topo-m-link {display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;text-align:center;
+  font-size:12.5px;font-weight:700;line-height:1.55}
+#panel-overview .topo-m-link::before {content:"↓";font-size:18px;line-height:1}
+#panel-overview .topo-m-link.direct {color:var(--green)}
+#panel-overview .topo-m-link.derp {color:var(--amber)}
+#panel-overview .topo-m-link.ctrl {color:var(--muted)}
+#panel-overview .topo-m-link.lan {color:var(--blue)}
+#panel-overview ol.steps {list-style:none;counter-reset:step;margin:0;padding:0}
+#panel-overview ol.steps li {counter-increment:step;position:relative;padding:0 0 18px 52px;margin:0}
+#panel-overview ol.steps li::before {content:counter(step);position:absolute;left:0;top:1px;width:34px;height:34px;border-radius:50%;
+  background:var(--accent);color:#fff;font-family:"JetBrains Mono",monospace;font-weight:700;font-size:15px;
+  display:flex;align-items:center;justify-content:center}
+#panel-overview ol.steps li::after {content:"";position:absolute;left:16.5px;top:40px;bottom:2px;width:1.5px;background:var(--line)}
+#panel-overview ol.steps li:last-child::after {display:none}
+#panel-overview ol.steps li:last-child {padding-bottom:2px}
+#panel-overview ol.steps b {display:block;margin-bottom:2px}
+#panel-overview ol.steps span {color:var(--muted);font-size:14.5px}
+#panel-overview .sub-head {display:flex;align-items:flex-start;gap:16px;margin-bottom:6px}
+#panel-overview .sub-badge {flex:none;width:46px;height:46px;border-radius:13px;background:var(--accent);color:#fff;
+  font-family:"JetBrains Mono",monospace;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+#panel-overview .sub-head .role {color:var(--muted);font-size:14.5px;margin:0}
+#panel-overview .kv {display:grid;grid-template-columns:repeat(2,1fr);gap:0 28px}
+@media(max-width:700px) {
+#panel-overview .kv {grid-template-columns:1fr}
+}
+#panel-overview .net-grid {display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(max-width:760px) {
+#panel-overview .net-grid {grid-template-columns:1fr}
+}
+#panel-overview .net-card {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+#panel-overview .net-card h3 {margin:0 0 4px;font-size:16.5px}
+#panel-overview .net-card h3 .en {font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent-ink);font-weight:700;letter-spacing:.06em;display:block;margin-bottom:3px}
+#panel-overview .net-card p {font-size:14.5px;color:var(--muted);margin:0 0 8px}
+#panel-overview .net-card .role {font-size:14.5px;border-top:1px dashed var(--line);padding-top:9px;margin:0;color:var(--ink)}
+#panel-overview .net-card .role b {color:var(--accent-ink)}
+#panel-overview .chart-box {background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px 22px;box-shadow:var(--shadow);margin-bottom:16px}
+#panel-overview .chart-box svg {width:100%;height:auto;display:block}
+#panel-overview .chart-note {font-size:13px;color:var(--muted);margin:10px 0 0}
+#panel-overview .led-sim {display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:640px) {
+#panel-overview .led-sim {grid-template-columns:1fr;justify-items:center;text-align:center}
+}
+#panel-overview .led-stage {background:var(--code-bg);border-radius:var(--radius);width:190px;height:190px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#panel-overview .led {width:74px;height:74px;border-radius:50%;background:#22303d;border:3px solid #31465a;transition:background .25s,box-shadow .25s}
+#panel-overview .led-stage .led-name {color:#9fc6dc;font-family:"JetBrains Mono",monospace;font-size:12.5px;font-weight:700;letter-spacing:.1em}
+@keyframes breathe-overview {0%,100%{filter:brightness(.45)}50%{filter:brightness(1.25)}}
+@keyframes slowblink-overview {0%,100%{filter:brightness(.25)}50%{filter:brightness(1.1)}}
+@keyframes flash-overview {0%,100%{filter:brightness(.5)}18%{filter:brightness(1.5)}36%{filter:brightness(.5)}54%{filter:brightness(1.5)}}
+#panel-overview .led.erase {background:#ff3b30;box-shadow:0 0 44px 10px rgba(255,59,48,.55);animation:breathe-overview 1.6s ease-in-out infinite}
+#panel-overview .led.program {background:#ffcc00;box-shadow:0 0 44px 10px rgba(255,204,0,.5);animation:breathe-overview 1.6s ease-in-out infinite}
+#panel-overview .led.verify {background:#2f7bff;box-shadow:0 0 44px 10px rgba(47,123,255,.55);animation:breathe-overview 1.6s ease-in-out infinite}
+#panel-overview .led.traffic {background:#19d3da;box-shadow:0 0 40px 8px rgba(25,211,218,.55);animation:flash-overview 1.1s ease-in-out infinite}
+#panel-overview .led.offline {background:#9b5cff;box-shadow:0 0 40px 8px rgba(155,92,255,.5);animation:slowblink-overview 2.6s ease-in-out infinite}
+#panel-overview .led-btns {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+@media(max-width:640px) {
+#panel-overview .led-btns {justify-content:center}
+}
+#panel-overview .led-btns button {appearance:none;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px}
+#panel-overview .led-btns button .sw {width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--line)}
+#panel-overview .led-btns button[aria-pressed="true"] {border-color:var(--accent);color:var(--accent-ink);background:var(--surface2)}
+#panel-overview #led-desc {color:var(--muted);font-size:14.5px;min-height:3.4em;margin:0}
+#panel-overview .timeline {position:relative;margin:6px 0 0;padding-left:26px}
+#panel-overview .timeline::before {content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:var(--line)}
+#panel-overview .tl-day {font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--accent-ink);font-size:15px;margin:20px 0 10px;position:relative}
+#panel-overview .tl-day:first-child {margin-top:0}
+#panel-overview .tl-item {position:relative;padding:0 0 16px 6px}
+#panel-overview .tl-item::before {content:"";position:absolute;left:-25px;top:8px;width:12px;height:12px;border-radius:50%;
+  background:var(--surface);border:3px solid var(--accent)}
+#panel-overview .tl-item b {display:block}
+#panel-overview .tl-item p {color:var(--muted);font-size:14.5px;margin:2px 0 0}
+#panel-overview pre {background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:16px 18px;
+  white-space:pre-wrap;word-break:break-word;
+  font-family:"JetBrains Mono",monospace;font-size:13px;line-height:1.65;margin:12px 0}
+#panel-overview pre code {background:none;padding:0;color:inherit}
+#panel-overview footer {border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font-size:14px}
+#panel-overview footer a {font-weight:600}
+</style>
 </head>
 <body>
+<div class="doc-topbar">
+  <div class="doc-title">Wi-Fi DAPLink 文件</div>
+  <div class="doc-tabs" role="tablist">
+    <button class="doc-tab-btn active" data-tab="manual" role="tab" aria-selected="true">使用手冊</button>
+    <button class="doc-tab-btn" data-tab="overview" role="tab" aria-selected="false">系統架構與原理</button>
+  </div>
+</div>
+
+<section class="doc-panel active" id="panel-manual">
+
   <div class="wrap">
     <header class="hero">
       <h1>YD-ESP32S3 無線 CMSIS-DAP 使用手冊</h1>
@@ -1082,7 +1322,581 @@ python -m esptool --chip esp32s3 -p COM44 -b 921600 --before default-reset --aft
     </footer>
   </div>
 
-  <script>
+  
+
+<div class="doc-crosslink">想了解遠端燒錄系統的架構與原理（MicroLink/Tailscale、網路拓撲、子系統說明），請切換到上方「系統架構與原理」分頁；同一份整理也發布在 <a href="docs/system-overview.html">docs/system-overview.html</a>。</div>
+</section>
+
+<section class="doc-panel" id="panel-overview">
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="date">2026-12-12 — 12-13 · 技術整理</div>
+  <h1>Wi-Fi DAPLink<br><span class="hl">遠端燒錄系統</span>整理</h1>
+  <p class="lead">目標是讓雲端助理與 GitHub Actions 能遠端連到家裡 LAN 內的 Wi-Fi DAPLink 板子，燒錄目標 MCU 並擷取它的 UART log——人不在板子旁邊，也能完成一整輪 deploy。這份文件逐一說明每個子系統、它們用到的基礎網路知識，以及這兩天實際踩過的坑。</p>
+  <div class="pills">
+    <span class="pill"><span class="dot"></span>已上線 · repo main <span class="mono">fb5ff63</span></span>
+    <span class="pill"><span class="dot"></span>CI 燒錄 + UART log 驗證通過</span>
+    <span class="pill"><span class="dot"></span>RGB LED 燈示上板確認</span>
+    <span class="pill warn"><span class="dot"></span>authkey 警告保留（決定先不換 OAuth）</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v">129.9<small> → </small>20.7<small> s</small></div><div class="k">燒錄時間演進：pyOCD stock → GitHub runner direct 路徑</div></div>
+    <div class="stat"><div class="v">147–175<small> ms</small></div><div class="k">direct 連線 RTT（DERP 中繼約 207–235 ms）</div></div>
+    <div class="stat"><div class="v">2<small> 條通道</small></div><div class="k">TCP 3240 燒錄（elaphureLink）+ TCP 1234 UART log</div></div>
+    <div class="stat"><div class="v">1,179,776<small> B</small></div><div class="k">板端 app 大小，partition 尚餘 23%</div></div>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="目錄">
+  <div class="toc-title">目錄</div>
+  <div class="toc-links">
+    <a href="#arch"><span class="n">01</span>系統架構</a>
+    <a href="#topology"><span class="n">01B</span>網路拓撲圖</a>
+    <a href="#flow"><span class="n">02</span>一次 deploy 的流程</a>
+    <a href="#subsystems"><span class="n">03</span>子系統逐一說明</a>
+    <a href="#networking"><span class="n">04</span>用到的基礎網路知識</a>
+    <a href="#perf"><span class="n">05</span>關鍵數字</a>
+    <a href="#led"><span class="n">06</span>LED 燈示對照</a>
+    <a href="#timeline"><span class="n">07</span>兩天時間軸</a>
+    <a href="#limits"><span class="n">08</span>限制與下一步</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============ 01 architecture ============ -->
+<section id="arch">
+  <h2><span class="no">01</span>系統架構</h2>
+  <p class="sec-sub">一條鏈路打通「雲端 → 家裡 LAN → 目標晶片」。中間靠 Tailscale overlay network 穿越 NAT，板端同時開兩條 TCP 通道：一條下燒錄指令、一條回傳 log。</p>
+
+  <div class="arch" role="img" aria-label="架構鏈路：GitHub runner 或雲端 VM，經 Tailscale tailnet，連到 ESP32-S3 板子，再經 SWD 燒錄 M2L31KIDAE">
+    <div class="node">
+      <div class="tag">HOST 端</div>
+      <h4>GitHub Actions runner<br>／ 雲端 VM</h4>
+      <p>跑 <span class="mono">fast_flash.py</span>（pyOCD + 自寫 transport plugin），加入 tailnet 後像在同一個 LAN 裡一樣連板子。</p>
+    </div>
+    <div class="link"><span class="arrow">→</span><span class="lbl">WireGuard 隧道<br>direct 或 DERP 中繼</span></div>
+    <div class="node core">
+      <div class="tag">OVERLAY NETWORK</div>
+      <h4>Tailscale tailnet</h4>
+      <p>MicroLink 讓板子成為 tailnet 節點 <span class="mono">daplink-s3</span>（<span class="mono">100.x.x.x</span>）。coordination 協調金鑰與 endpoint，資料走加密隧道。</p>
+      <div class="ports"><span class="port">UDP 51820</span><span class="port">DERP 香港 region 20</span></div>
+    </div>
+    <div class="link"><span class="arrow">→</span><span class="lbl">TCP 連線<br>3240 / 1234</span></div>
+    <div class="node core">
+      <div class="tag">板端 · ESP32-S3</div>
+      <h4>Wi-Fi DAPLink 韌體</h4>
+      <p>elaphureLink 無線 CMSIS-DAP + TCP2UART + RGB LED 狀態機。伺服器 bind any-address，tailnet 介面一加進來就自動可連。</p>
+      <div class="ports"><span class="port">TCP 3240 DAP</span><span class="port">TCP 1234 UART</span><span class="port">GPIO48 LED</span></div>
+    </div>
+    <div class="link"><span class="arrow">→</span><span class="lbl">SWD<br>GPIO11/12/13</span></div>
+    <div class="node">
+      <div class="tag">目標晶片</div>
+      <h4>Nuvoton M2L31KIDAE</h4>
+      <p>512 KB ReRAM / 168 KB SRAM。燒入 <span class="mono">Template.bin</span>（7,236 bytes）到 APROM，reset 後執行。</p>
+    </div>
+  </div>
+
+  <div class="return-path">
+    <strong>回傳路徑（看 log）：</strong>目標晶片 UART print → 板子 GPIO17/18 → <span class="mono">TCP2UART :1234</span> → tailnet → host 擷取，寫進 CI Summary 與 <span class="mono">uart-log</span> artifact。實測收到程式印出的 <span class="mono">Hello World</span>。
+  </div>
+
+  <div class="callout">
+    <strong>為什麼需要這一整套？</strong>板子在家裡 LAN 內、只有私有 IP，外部連不進來。傳統做法是路由器 port forwarding，但 CGNAT 環境下常常行不通、也把除錯介面直接暴露在公網。改用 VPN overlay 之後，host 與板子在邏輯上同屬一個私有網路（tailnet），連線加密、身分由金鑰驗證，不必在路由器上開任何入站 port。
+  </div>
+</section>
+
+<!-- ============ 01B topology ============ -->
+<section id="topology">
+  <h2><span class="no">01B</span>網路拓撲圖</h2>
+  <p class="sec-sub">四個主要節點分屬三個網路域：公有雲（GitHub Runner 與 Muse VM）、Internet 上的 Tailscale 基礎設施（coordination 與 DERP）、以及 Lin 家 LAN（路由器、ESP32-S3 與目標板）。綠線是打洞成功的 direct 路徑，橘線是經香港 DERP 中繼，灰色虛線只協調、不傳資料。</p>
+
+  <figure class="topo-wrap" style="margin-left:0;margin-right:0">
+    <svg class="topo-svg" viewBox="0 0 960 640" role="img"
+      aria-label="網路拓撲圖：GitHub Public Runner 與 Muse VM 位於公有雲，經 Tailscale coordination 協調金鑰與 endpoint；Runner 可與家裡 LAN 內的 ESP32-S3 建立 WireGuard direct 連線或經香港 DERP 中繼，Muse VM 因無 UDP 只能走 DERP；ESP32-S3 再經 SWD 與 UART 連接 M2L31KIDAE 目標板。">
+      <defs>
+        <marker id="ah-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--green)"/></marker>
+        <marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--amber)"/></marker>
+        <marker id="ah-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+        <marker id="ah-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--blue)"/></marker>
+      </defs>
+
+      <!-- zones -->
+      <rect class="zone" x="14" y="14" width="272" height="612" rx="18"/>
+      <rect class="zone" x="302" y="14" width="340" height="612" rx="18"/>
+      <rect class="zone" x="658" y="14" width="288" height="612" rx="18"/>
+      <text class="zone-label" x="34" y="44">公有雲</text>
+      <text class="zone-label" x="322" y="44">INTERNET · TAILSCALE</text>
+      <text class="zone-label" x="678" y="44">LIN 家 LAN（NAT 後）</text>
+
+      <!-- control plane (dashed) -->
+      <path d="M266,102 L346,102" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ah-gray)"/>
+      <path d="M266,452 C316,420 322,270 378,186" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ah-gray)"/>
+      <path d="M700,262 C668,205 640,160 598,132" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ah-gray)"/>
+      <text class="t-link" x="306" y="92" text-anchor="middle" fill="var(--muted)">ts2021</text>
+      <text class="t-link" x="318" y="318" text-anchor="middle" fill="var(--muted)">coordination</text>
+      <text class="t-link" x="652" y="196" text-anchor="middle" fill="var(--muted)">註冊 / endpoint</text>
+
+      <!-- direct (green) -->
+      <path d="M266,158 C420,214 560,246 682,292" fill="none" stroke="var(--green)" stroke-width="3" marker-end="url(#ah-green)"/>
+      <text class="t-link" x="472" y="222" text-anchor="middle" fill="var(--green)">WireGuard UDP · direct 打洞</text>
+      <text class="t-link" x="472" y="240" text-anchor="middle" fill="var(--green)">RTT 147–175 ms</text>
+
+      <!-- DERP (amber) -->
+      <path d="M266,188 C318,246 320,330 346,372" fill="none" stroke="var(--amber)" stroke-width="2.5" marker-end="url(#ah-amber)"/>
+      <path d="M266,478 L346,428" fill="none" stroke="var(--amber)" stroke-width="2.5" marker-end="url(#ah-amber)"/>
+      <path d="M598,392 C636,392 648,366 682,352" fill="none" stroke="var(--amber)" stroke-width="2.5" marker-end="url(#ah-amber)"/>
+      <text class="t-link" x="300" y="292" text-anchor="middle" fill="var(--amber)">DERP</text>
+      <text class="t-link" x="640" y="356" text-anchor="middle" fill="var(--amber)">中繼</text>
+
+      <!-- LAN / board links (blue) -->
+      <path d="M802,182 L802,254" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
+      <text class="t-link" x="814" y="216" fill="var(--blue)">Wi-Fi · DHCP</text>
+      <text class="t-link" x="814" y="234" fill="var(--blue)">192.168.x.x</text>
+      <path d="M772,424 L772,492" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
+      <path d="M832,424 L832,492" fill="none" stroke="var(--blue)" stroke-width="2.5" marker-end="url(#ah-blue)"/>
+      <text class="t-link" x="760" y="462" text-anchor="end" fill="var(--blue)">SWD</text>
+      <text class="t-link" x="844" y="462" fill="var(--blue)">UART</text>
+
+      <!-- nodes: cloud -->
+      <rect class="t-node" x="34" y="64" width="232" height="140" rx="14"/>
+      <text class="t-title" x="52" y="94">GitHub Public Runner</text>
+      <text class="t-sub" x="52" y="116">美國 · ubuntu · deploy workflow</text>
+      <text class="t-sub" x="52" y="136">tailscale/github-action 加入 tailnet</text>
+      <text class="t-mono" x="52" y="158">ephemeral 節點 · 跑完即消失</text>
+      <text class="t-mono" x="52" y="178">fast_flash.py（pyOCD）</text>
+
+      <rect class="t-node" x="34" y="404" width="232" height="140" rx="14"/>
+      <text class="t-title" x="52" y="434">Muse VM</text>
+      <text class="t-sub" x="52" y="456">雲端助理 · 互動式燒錄 / 除錯</text>
+      <text class="t-mono" x="52" y="478">muse · 100.x.x.x</text>
+      <text class="t-sub" x="52" y="500">只有 TCP proxy 通道、無 UDP</text>
+      <text class="t-sub" x="52" y="520">→ 永遠 DERP，RTT 約 235 ms</text>
+
+      <!-- nodes: tailscale infra -->
+      <rect class="t-node" x="352" y="64" width="240" height="118" rx="14"/>
+      <text class="t-title" x="370" y="94">Coordination Server</text>
+      <text class="t-sub" x="370" y="116">control plane · ts2021 協定</text>
+      <text class="t-sub" x="370" y="136">只協調金鑰 / endpoint / 身分</text>
+      <text class="t-sub" x="370" y="156">不傳燒錄資料</text>
+
+      <rect class="t-node" x="352" y="330" width="240" height="130" rx="14"/>
+      <text class="t-title" x="370" y="360">DERP 香港中繼</text>
+      <text class="t-sub" x="370" y="382">data plane 中繼 · region 20</text>
+      <text class="t-sub" x="370" y="402">轉發加密 WireGuard 封包</text>
+      <text class="t-mono" x="370" y="424">DERP over HTTPS/TCP</text>
+      <text class="t-sub" x="370" y="444">RTT 207–235 ms</text>
+
+      <!-- nodes: home -->
+      <rect class="t-node" x="678" y="64" width="248" height="118" rx="14"/>
+      <text class="t-title" x="696" y="94">家用路由器 / NAT</text>
+      <text class="t-sub" x="696" y="116">LAN 邊界 · 公網 endpoint</text>
+      <text class="t-mono" x="696" y="138">[家中公網 IP]:51820</text>
+      <text class="t-sub" x="696" y="158">UDP 51820 forward 可協助 direct</text>
+
+      <rect class="t-node core" x="678" y="260" width="248" height="164" rx="14"/>
+      <text class="t-title" x="696" y="290">ESP32-S3 DAPLink 板</text>
+      <text class="t-mono" x="696" y="312">daplink-s3 · 100.x.x.x</text>
+      <text class="t-sub" x="696" y="334">MicroLink WireGuard · UDP 51820</text>
+      <text class="t-mono" x="696" y="356">TCP 3240 elaphureLink DAP</text>
+      <text class="t-mono" x="696" y="376">TCP 1234 TCP2UART · USB/IP</text>
+      <text class="t-sub" x="696" y="398">mDNS dap.local（LAN 內）</text>
+
+      <rect class="t-node" x="678" y="498" width="248" height="104" rx="14"/>
+      <text class="t-title" x="696" y="528">MCU Target Board</text>
+      <text class="t-sub" x="696" y="550">Nuvoton M2L31KIDAE</text>
+      <text class="t-mono" x="696" y="572">SWDIO 11 · SWCLK 12 · nRESET 13</text>
+      <text class="t-mono" x="696" y="590">UART GPIO17/18</text>
+    </svg>
+
+    <!-- phone: stacked version -->
+    <div class="topo-mobile">
+      <div class="topo-m-zone">
+        <div class="z-label">公有雲</div>
+        <div class="topo-m-node"><b>GitHub Public Runner</b>
+          <span>美國 · ubuntu · deploy workflow 執行處。經 tailscale/github-action 以 ephemeral 節點加入 tailnet，跑 fast_flash.py。</span></div>
+        <div class="topo-m-node"><b>Muse VM</b>
+          <span>雲端助理 · tailnet 節點 <span class="mono">muse / 100.x.x.x</span>。只有 TCP proxy、無 UDP，無法 direct。</span></div>
+      </div>
+      <div class="topo-m-link ctrl">coordination（ts2021，虛線 = control plane）<br>只協調金鑰 / endpoint，不傳資料</div>
+      <div class="topo-m-zone">
+        <div class="z-label">INTERNET · TAILSCALE</div>
+        <div class="topo-m-node"><b>Coordination Server</b>
+          <span>control plane：發身分、交換公鑰與 endpoint。</span></div>
+        <div class="topo-m-node"><b>DERP 香港中繼（region 20）</b>
+          <span>data plane 中繼，DERP over HTTPS/TCP 轉發加密封包，RTT 207–235 ms。</span></div>
+      </div>
+      <div class="topo-m-link direct">Runner → 板子：WireGuard UDP direct 打洞，RTT 147–175 ms</div>
+      <div class="topo-m-link derp">Runner 或 Muse VM → DERP → 板子：中繼路徑（Muse VM 必走此路，RTT 約 235 ms）</div>
+      <div class="topo-m-zone">
+        <div class="z-label">LIN 家 LAN（NAT 後）</div>
+        <div class="topo-m-node"><b>家用路由器 / NAT</b>
+          <span>LAN 邊界，板子公網 endpoint <span class="mono">[家中公網 IP]:51820</span>；UDP 51820 forward 可協助 direct。</span></div>
+        <div class="topo-m-link lan">Wi-Fi · DHCP 192.168.x.x</div>
+        <div class="topo-m-node core"><b>ESP32-S3 DAPLink 板</b>
+          <span>tailnet 節點 <span class="mono">daplink-s3 / 100.x.x.x</span>，MicroLink WireGuard listen UDP 51820，home DERP 香港。服務：TCP 3240 elaphureLink DAP、TCP 1234 TCP2UART、USB/IP、mDNS <span class="mono">dap.local</span>（LAN 內）。</span></div>
+        <div class="topo-m-link lan">SWD（SWDIO GPIO11 / SWCLK GPIO12 / nRESET GPIO13）<br>UART（GPIO17/18 → TCP2UART）</div>
+        <div class="topo-m-node"><b>MCU Target Board</b>
+          <span>Nuvoton M2L31KIDAE，燒錄目標，UART log 經板子回傳。</span></div>
+      </div>
+    </div>
+
+    <figcaption>
+      <div class="topo-legend">
+        <span class="lg-direct"><i></i>direct（WireGuard UDP 打洞）</span>
+        <span class="lg-derp"><i></i>DERP 中繼（HTTPS/TCP）</span>
+        <span class="lg-lan"><i></i>LAN / 板上連線（Wi-Fi、SWD、UART）</span>
+        <span class="lg-ctrl"><i></i>control plane（只協調，不傳資料）</span>
+      </div>
+      <p class="chart-note">圖說：實線是資料路徑、虛線是控制路徑。綠／橘線畫的是邏輯上的 WireGuard 路徑，實際封包進出家裡時都經路由器 NAT；tailnet 內再以 TCP 3240（燒錄）與 TCP 1234（UART log）連到板子。兩條燒錄路徑的差別只在 host 端：Runner 有 UDP，可以打洞 direct、也可以退回 DERP；Muse VM 沒有 UDP，永遠經香港 DERP，所以同樣的燒錄比較慢。</p>
+    </figcaption>
+  </figure>
+
+  <div class="path-grid">
+    <div class="path-card direct">
+      <h3><span class="tag">PATH A · RUNNER DIRECT</span>GitHub Runner 打洞直連</h3>
+      <p>Runner 與板子經 coordination 交換 endpoint 後，雙方朝對方發 UDP 打洞，WireGuard 封包直達板子公網 endpoint <span class="mono">[家中公網 IP]:51820</span>，RTT 147–175 ms，fast_flash 約 20.7–23.1 秒。</p>
+    </div>
+    <div class="path-card derp">
+      <h3><span class="tag">PATH B · DERP 中繼</span>Runner 退回中繼 / Muse VM 唯一路徑</h3>
+      <p>打洞失敗時 Runner 改經香港 DERP（RTT 207–235 ms）；Muse VM 因通道只有 TCP proxy、無 UDP，永遠走這條（約 235 ms）。封包仍端到端加密，DERP 只轉發、看不到內容。</p>
+    </div>
+    <div class="path-card lan">
+      <h3><span class="tag">PATH C · LAN 內</span>人在家裡時</h3>
+      <p>同 LAN 可直接用 mDNS <span class="mono">dap.local</span> 或 <span class="mono">192.168.x.x</span> 連 TCP 3240/1234，不經 tailnet；板子伺服器 bind any-address，LAN 與 tailnet 兩個介面同時可連。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 flow ============ -->
+<section id="flow">
+  <h2><span class="no">02</span>一次 deploy 的流程</h2>
+  <p class="sec-sub">push 新的 <span class="mono">deploy/Template.bin</span> 到 main 之後，GitHub Actions 自動完成以下步驟；手動觸發（workflow_dispatch）也在 main 上。</p>
+  <div class="card">
+    <ol class="steps">
+      <li><b>Runner 加入 tailnet</b><span><span class="mono">tailscale/github-action</span> 用 auth key 把 runner 註冊成臨時 tailnet 節點。</span></li>
+      <li><b>燒錄前路徑對照</b><span>印出 <span class="mono">tailscale status</span> + <span class="mono">ping</span>，確認這次走 direct 還是 DERP、RTT 多少。</span></li>
+      <li><b>背景啟動 UART 擷取</b><span>先連上 TCP2UART（1234）開始收 log，避免燒錄後 target 一 reset 就印出的訊息漏接。</span></li>
+      <li><b>fast_flash 燒錄</b><span>經 TCP 3240 以 elaphureLink 協定送 CMSIS-DAP 指令，SWD 連上 M2L31，依序 Erase → Program → Verify，板上 LED 同步變色。</span></li>
+      <li><b>Reset 並等 log</b><span>target 重新執行，等約 8 秒讓 UART 輸出完整進到擷取端。</span></li>
+      <li><b>彙整結果</b><span>UART raw hex dump + log 字串印進 CI log 與 Summary，並上傳 <span class="mono">uart-log</span> artifact；燒錄後再做一次路徑對照。</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ 03 subsystems ============ -->
+<section id="subsystems">
+  <h2><span class="no">03</span>子系統逐一說明</h2>
+  <p class="sec-sub">共七個子系統：板端三個（韌體、MicroLink、LED）、host 端兩個（燒錄工具、CI）、加上一次關鍵的 crash 修復與雲端通道的先天限制。</p>
+
+  <!-- 1 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">1</div>
+      <div><h3 style="margin:0">板端韌體 — elaphureLink 無線 CMSIS-DAP</h3>
+      <p class="role">YD-ESP32S3-N16R8 · ESP-IDF v6.1.1 · 整套系統的「無線除錯器」本體</p></div>
+    </div>
+    <p>板子原本就是一台 Wi-Fi DAPLink：把 CMSIS-DAP 除錯指令從網路收進來，轉成 SWD 訊號打到目標晶片。這兩天的工作不是重寫它，而是讓它多一個「從雲端連得進來」的網路介面——所以伺服器端幾乎零改動。</p>
+    <table>
+      <tr><th>項目</th><th>內容</th></tr>
+      <tr><td>燒錄通道</td><td>elaphureLink，TCP <code>3240</code>（另有 WebSocket 與 USB/IP server，busid <code>1-1</code>）</td></tr>
+      <tr><td>UART 通道</td><td>TCP2UART，TCP <code>1234</code>，115200 8N1；TX=GPIO17、RX=GPIO18</td></tr>
+      <tr><td>SWD 腳位</td><td>SWDIO=GPIO11、SWCLK=GPIO12、nRESET=GPIO13</td></tr>
+      <tr><td>Wi-Fi</td><td>STA 模式連家裡 AP，DHCP 取得 LAN IP（192.168.1.x），mDNS 廣播 <code>dap.local</code></td></tr>
+      <tr><td>綁定位址</td><td>伺服器 bind any-address（<code>0.0.0.0</code>），LAN 與 tailnet 兩個介面都聽</td></tr>
+    </table>
+    <div class="callout"><strong>關鍵設計點：</strong>因為伺服器 bind 的是 any-address 而不是綁死 LAN IP，MicroLink 註冊的 tailnet netif 一出現，3240/1234 就自動能從 tailnet 連入，板端伺服器程式一行都不用改。這是「多 netif + bind any-address」最實際的紅利。</div>
+  </div>
+
+  <!-- 2 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">2</div>
+      <div><h3 style="margin:0">MicroLink — 板子上的 Tailscale 相容 client</h3>
+      <p class="role">社群 C / FreeRTOS ESP-IDF component · 讓 ESP32 成為 tailnet 節點</p></div>
+    </div>
+    <p>官方 Tailscale client 是 Go 寫的，跑不進 ESP32。MicroLink 是社群用 C 重寫的相容實作：講同一套 ts2021 coordination 協定、WireGuard 資料通道、DERP 中繼與 DISCO/STUN 打洞，讓微控制器能以正式節點身分加入 tailnet。</p>
+    <table>
+      <tr><th>項目</th><th>內容</th></tr>
+      <tr><td>網路介面</td><td>註冊一張真的 lwIP netif，位址在 <code>100.64.0.0/10</code> CGNAT 段；板子為 <code>daplink-s3</code> / <code>100.x.x.x</code></td></tr>
+      <tr><td>路由行為</td><td>不改 default netif——一般上網流量照走 Wi-Fi，只有 tailnet 位址走 WireGuard</td></tr>
+      <tr><td>Home DERP</td><td>香港 region 20（台灣沒有官方 DERP，最近就是香港）</td></tr>
+      <tr><td>整合改動</td><td><code>main.c</code> 在 wifi_init 後啟動 MicroLink；sdkconfig 開 PSRAM（octal）、加大 socket 數、mbedTLS 啟用 ChaCha20-Poly1305</td></tr>
+      <tr><td>授權保存</td><td>節點身分存在 NVS；只燒 app partition 就能保留授權，不必重新註冊</td></tr>
+    </table>
+    <p>驗證結果：連上 tailnet、無 crash、free heap 約 8.4 MB（PSRAM 有開）。整合時最花時間的不是功能本身，而是下面第 3 點的 crash。</p>
+  </div>
+
+  <!-- 3 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">3</div>
+      <div><h3 style="margin:0">ESP-IDF v6.1 netif crash 修復</h3>
+      <p class="role">MicroLink 自建 netif 與 esp_netif 狀態 callback 的介面假設衝突</p></div>
+    </div>
+    <p>第一版整合在 coordination 完成、初始化 WireGuard 時直接 <code>LoadProhibited</code> panic。追下去的原因很典型：</p>
+    <ul>
+      <li>MicroLink 用 lwIP 原生 API 自建 netif，<code>netif-&gt;state</code> 指向的是它自己的 WireGuard device 結構。</li>
+      <li>ESP-IDF v6.1 的 esp_netif 狀態 callback 假設每張 netif 的 <code>state</code> 都是 <code>esp_netif_t</code>，直接解參考——於是把 WireGuard device 當成 esp_netif 讀，讀到非法位址。</li>
+      <li>觸發點是呼叫 <code>netif_set_up/down/link_up/link_down</code> 時連帶觸發的 callback。</li>
+    </ul>
+    <div class="callout"><strong>修法：</strong>不呼叫那四個函數，改為直接設定 netif flags，繞開 callback。共改兩檔四處：<code>ml_wg_mgr.c</code> 與藏在 <code>components/microlink/components/</code> 底下的 <code>wireguard_lwip/wireguardif.c</code>——第二處第一次 grep 沒找到，所以 v2 修完 crash 只是換個位置再爆，v3 兩檔全修才真正通過。教訓：component 巢狀目錄裡的同名邏輯要一起掃。</div>
+  </div>
+
+  <!-- 4 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">4</div>
+      <div><h3 style="margin:0">Host 端工具 — pyOCD plugin 與 fast_flash</h3>
+      <p class="role">tools/pyocd/ · 把「USB 除錯器」換成「TCP 連線」的關鍵一層</p></div>
+    </div>
+    <p>host 端燒錄工具 pyOCD 原生只認 USB probe（probe-rs 的 stock CLI 也只吃 VID:PID，不支援 CMSIS-DAP over TCP）。所以自寫了一個 elaphureLink transport plugin 給 pyOCD 0.47，讓它把 DAP 指令包進 TCP 送到板子。</p>
+    <h3>協定 framing：TCP 沒有訊息邊界</h3>
+    <p>elaphureLink 的 vendor async scope（<code>0x88</code>）帶 length-prefixed framing，host 送出的 request 格式是：</p>
+    <pre><code>[0x88, 0x01, len_hi, len_lo, cmd...]   ← 先講長度，接收端才知道一包到哪結束</code></pre>
+    <p>非 vendor 路徑則是「每個 recv 當一個指令」——TCP 是串流，一次 recv 可能只拿到半包、也可能黏兩包，這種寫法在分段時不安全。plugin 走 vendor 路徑，就是為了拿到可靠的邊界。</p>
+    <h3>fast_flash：從 129.9 秒到 20 秒級</h3>
+    <p>stock pyOCD 燒 7 KB 的 Template.bin 要 129.9 秒，慢的原因不是資料量，而是 round trip 次數：57 次 128-byte 的 ProgramPage、smart_flash 掃描的 57 次 partial read，每次都要等一個 RTT（DERP 路徑約 235 ms）。</p>
+    <ul>
+      <li><b>反組譯官方 FLM 演算法</b>（CMSIS-Pack NuMicroM23_DFP）：證明 <code>ProgramPage</code> 對 size 參數是逐 word loop、任意長度可一次燒，宣告的 page_size=128 只是 buffer 大小；<code>EraseSector</code> 是直接 return 0 的 stub——ReRAM 本來就免 erase。</li>
+      <li><b>改法：</b>32 KB chunk 一次 ProgramPage、跳過 smart_flash 掃描、read-back verify、分段計時（phase timing）看瓶頸在哪。</li>
+      <li><b>TCP_NODELAY：</b>關掉 Nagle 演算法。Nagle 會把小封包攢著等 ACK，在高 RTT 路徑上等於把每個小指令序列化，host 端 plugin 設 NODELAY 後 dry-run 從 28.2 秒降到 18.1 秒（round trip 數不變，純粹少等）。</li>
+      <li><b>安全檢查：</b>燒錄前驗 PDID（<code>0x01F31040</code>）確認目標型號，SWD DP IDCODE 為 <code>0x0BF11477</code>。</li>
+    </ul>
+    <p>結果：129.9s（stock）→ 60.7s（fast_flash，VM 經 DERP）→ GitHub runner 19.7–26.6s（DERP）/ 20.7–23.1s（direct）。剩下較大的分段是 start（約 8–10s）與 verify（約 5s，未來可改用 FLM Verify checksum）。</p>
+  </div>
+
+  <!-- 5 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">5</div>
+      <div><h3 style="margin:0">GitHub Actions — build 與 deploy 兩條 workflow</h3>
+      <p class="role">.github/workflows/ · push 即燒錄，log 自動回收</p></div>
+    </div>
+    <table>
+      <tr><th>Workflow</th><th>做什麼</th></tr>
+      <tr><td><code>build-firmware.yml</code></td><td>用 ESP-IDF docker image 編譯板端韌體，確認韌體改動能 build</td></tr>
+      <tr><td><code>deploy-template.yml</code></td><td>runner 加入 tailnet → 背景擷取 TCP2UART → fast_flash 燒錄 → UART hex dump + log 進 Summary 與 artifact</td></tr>
+    </table>
+    <ul>
+      <li><b>workflow_dispatch 必須在 default branch</b>——手動觸發只認 main 上的 workflow 檔，這是當初 main 上也要放一份的原因；後來 MicroLink merge 回主線、刪掉 branch，repo 只剩 main。</li>
+      <li><b>路徑對照：</b>deploy 燒錄前後都印 <code>tailscale status</code> + <code>ping</code>，證實某次 run 確實打通 direct（RTT 172–175 ms），不是猜的。</li>
+      <li><b>維護：</b>actions 已升級到 Node 24 majors（checkout / setup-python / upload-artifact v7、tailscale v4），Node 20 警告消失；authkey deprecated 警告依決定保留，先不換 OAuth client，功能不受影響。</li>
+    </ul>
+  </div>
+
+  <!-- 6 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">6</div>
+      <div><h3 style="margin:0">RGB LED 燈示 — 板子自己會說話</h3>
+      <p class="role">WS2812 · GPIO48 · RMT 驅動 · 人在板子旁邊時一眼看懂狀態</p></div>
+    </div>
+    <p>板上有一顆 WS2812 RGB LED。設計上有個先天限制：<b>板端分不出 Erase / Program / Verify</b>——三個階段在 SWD 上看起來都是「寫 SRAM、呼叫 FLM 函數、讀寫記憶體」。所以分兩半做：</p>
+    <ul>
+      <li><b>階段色由 host 通知：</b>fast_flash 在每個階段開始時經 elaphureLink vendor command（type <code>0x04</code>）送 LED 狀態；指令失敗自動停用，不影響燒錄。Keil 等其他工具不會送這個指令，就沒有階段色。</li>
+      <li><b>通訊燈由板端偵測：</b>hook 在 DAP TCP server 與 TCP2UART 的收發路徑上，有流量就青色短閃——遠端燒錄流量全走 MicroLink，這等於就是 MicroLink 通訊燈，LAN 直連時也會閃。</li>
+      <li><b>優先序：</b>階段色 &gt; 通訊閃爍 &gt; 連線狀態 &gt; 全滅；階段 30 秒沒更新自動熄滅，host 中途斷線不會卡燈。</li>
+    </ul>
+    <p>完整燈號對照與互動模擬在<a href="#led">第 06 節</a>。實作後上板實測、CI 路徑再驗一次，推上 main（<code>fb5ff63</code>，10 檔 +341/−3）。</p>
+  </div>
+
+  <!-- 7 -->
+  <div class="card">
+    <div class="sub-head"><div class="sub-badge">7</div>
+      <div><h3 style="margin:0">雲端 VM 通道限制 — 永遠走 DERP</h3>
+      <p class="role">助理 VM 加入 tailnet（muse · 100.x.x.x），但只有 TCP proxy、無 UDP</p></div>
+    </div>
+    <p>WireGuard 的 direct 連線靠 UDP。助理 VM 的網路通道只提供 TCP proxy、沒有 UDP 出口，所以它與板子之間永遠打不了洞、永遠經香港 DERP 中繼，RTT 約 235 ms。這不是設定問題，是通道的先天限制。</p>
+    <div class="callout warn"><strong>實際影響：</strong>從 VM 燒錄約 46–61 秒級，GitHub runner 因為能走 UDP、可以打通 direct，同樣的燒錄只要 20 秒級。所以「燒錄慢」先分清楚是路徑問題（RTT × round trip 數）還是工具問題——fast_flash 減少 round trip 次數，對兩種路徑都有效。</div>
+  </div>
+</section>
+
+<!-- ============ 04 networking ============ -->
+<section id="networking">
+  <h2><span class="no">04</span>用到的基礎網路知識</h2>
+  <p class="sec-sub">這套系統幾乎把家庭網路到 VPN 的基礎概念全用上了。逐項說明概念本身，以及它在這個系統裡扮演的角色。</p>
+
+  <div class="net-grid">
+    <div class="net-card">
+      <h3><span class="en">NAT · PRIVATE ADDRESS</span>NAT 與私有位址</h3>
+      <p>家裡裝置拿到的是 192.168.x.x 這類私有 IP，路由器用 NAT 把多台裝置共用一個公網 IP 對外。外部主機無法主動連進私有位址——除非路由器有 port forwarding 規則。</p>
+      <p class="role"><b>在本系統：</b>板子在 LAN 內（DHCP 取得 192.168.1.x），雲端連不進來，是整個問題的起點。若 ISP 用 CGNAT（電信級 NAT），連 port forwarding 都做不了，VPN overlay 幾乎是唯一解。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">DHCP · mDNS</span>DHCP 與 mDNS</h3>
+      <p>DHCP 讓裝置開機自動取得 IP、閘道與 DNS，不必手動設定。mDNS 則在區網內廣播「我是誰」，讓人用名字而非 IP 連裝置。</p>
+      <p class="role"><b>在本系統：</b>板子以 Wi-Fi STA 連 AP、DHCP 拿 LAN IP，mDNS 廣播 <code>dap.local</code>，人在家裡時可以直接用名字連。想讓 direct 更穩，路由器上幫板子做 DHCP 保留（固定 LAN IP）是前提之一。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">VPN · OVERLAY · WIREGUARD</span>VPN / Overlay network 與 WireGuard</h3>
+      <p>Overlay network 是在既有網路之上再疊一層邏輯網路。WireGuard 是現代 VPN 協定：每台裝置一對公私鑰、handshake 驗證身分、資料以 ChaCha20-Poly1305 加密，協定本身極簡、跑在 UDP 上。</p>
+      <p class="role"><b>在本系統：</b>tailnet 就是 overlay——板子與 runner 各有一個 <code>100.64.0.0/10</code>（CGNAT 保留段）位址，彼此像同 LAN 一樣互連，實際封包加密後穿越公網。MicroLink 在 ESP32 上實作了這一切。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">CONTROL PLANE vs DATA PLANE</span>Coordination server 與資料通道分離</h3>
+      <p>現代 VPN 把「協調」與「傳資料」分開：coordination server（control plane）只負責發身分、交換公鑰與 endpoint 資訊；真正的資料（data plane）由裝置之間直接以 WireGuard 傳送，不經過伺服器。</p>
+      <p class="role"><b>在本系統：</b>MicroLink 講 ts2021 協定向 Tailscale coordination 註冊、取得 peer 的金鑰與 endpoint；之後燒錄流量走 WireGuard 隧道，coordination 不在資料路徑上。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">STUN · DISCO · HOLE PUNCHING</span>STUN 與 UDP 打洞</h3>
+      <p>裝置在 NAT 後面，不知道自己的公網 endpoint（IP:port）。STUN 讓它問外部伺服器「你看到的我是哪個位址」；DISCO 是 Tailscale 的探測協定，雙方同時朝對方 endpoint 發 UDP，NAT 兩邊都開了洞，direct 連線就成立。</p>
+      <p class="role"><b>在本系統：</b>MicroLink 的 WireGuard listen port 是 <code>51820</code>（非 Tailscale 預設 41641）。實測 runner 與板子打通 direct（RTT 147–175 ms）。若打洞不穩，可在路由器做 DHCP 保留 + UDP forward 51820 到板子協助——前提是非 CGNAT。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">DERP RELAY</span>DERP 中繼</h3>
+      <p>打洞失敗時，加密後的 WireGuard 封包改經 DERP relay 轉發。內容仍是端到端加密，relay 看不到明文，代價是繞路的延遲。</p>
+      <p class="role"><b>在本系統：</b>台灣無官方 DERP，home DERP 是香港 region 20，RTT 約 207–235 ms。VM 因無 UDP 永遠走這條；未來若想壓延遲，可自架 custom DERP（需改韌體的 DERP region 設定）。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">TCP · FRAMING · NAGLE</span>TCP 串流、framing 與 Nagle</h3>
+      <p>TCP 是可靠的位元組串流，但沒有訊息邊界：一次 send 不保證對應一次 recv，應用層必須自己做 framing（例如先送長度）。Nagle 演算法會攢小封包等 ACK 以減少封包數，互動式小指令場景反而增加延遲，可用 TCP_NODELAY 關閉。</p>
+      <p class="role"><b>在本系統：</b>elaphureLink vendor scope 用 length-prefixed framing 切包；host plugin 開 TCP_NODELAY 後 dry-run 28.2s → 18.1s。SWD over TCP 是 round-trip 密集協定，總時間 ≈ RTT × 往返次數，所以 fast_flash 的核心就是砍往返次數（deferred transfer / pipelining 也是同一思路）。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">lwIP NETIF · ROUTING</span>lwIP netif 與路由</h3>
+      <p>嵌入式 TCP/IP 堆疊 lwIP 以 netif 代表一張網路介面。每加一張 netif，就多一組位址與路由；default netif 決定「不知道往哪送」的封包走哪。伺服器 bind any-address 則同時聽所有介面。</p>
+      <p class="role"><b>在本系統：</b>板子同時有 Wi-Fi netif 與 MicroLink 的 tailnet netif，default 仍是 Wi-Fi。3240/1234 bind any-address，所以 tailnet 一通就能連、伺服器零改動；第 3 節的 crash 也正是 netif 介面假設不一致造成的。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">DNS · MagicDNS · AUTH</span>DNS、MagicDNS 與身分驗證</h3>
+      <p>DNS 把名字解析成 IP；MagicDNS 是 Tailscale 在 tailnet 內提供的名稱解析，讓裝置用名字互連。加入 tailnet 需要身分：auth key 是預先產生的金鑰（可設 ephemeral、reusable），OAuth client 則是讓程式以 API 動態申請短期金鑰。</p>
+      <p class="role"><b>在本系統：</b>板子以 <code>daplink-s3</code> 之名註冊；CI runner 用 ephemeral reusable auth key 加入、跑完即消失。GitHub action 已提示 authkey deprecated、建議改 OAuth，目前依決定先不換，警告保留。</p>
+    </div>
+
+    <div class="net-card">
+      <h3><span class="en">SWD · CMSIS-DAP</span>SWD 除錯協定與 CMSIS-DAP 指令層</h3>
+      <p>SWD（Serial Wire Debug）是 ARM 的兩線除錯介面（SWDIO + SWCLK），host 經 Debug Port 讀寫目標記憶體與暫存器。CMSIS-DAP 是除錯器對 host 的標準指令介面，把「讀寫 DP/AP、傳輸區塊」抽象成指令封包。</p>
+      <p class="role"><b>在本系統：</b>pyOCD 發 CMSIS-DAP 指令 → elaphureLink 包進 TCP → 板子轉成 SWD 訊號。連上先讀 DP IDCODE（<code>0x0BF11477</code>）與 PDID 確認目標，FLM 演算法則是跑在目標 SRAM 裡、真正執行 erase/program 的小程式。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 perf ============ -->
+<section id="perf">
+  <h2><span class="no">05</span>關鍵數字</h2>
+  <p class="sec-sub">燒錄同一個 Template.bin（7,236 bytes）的時間演進。條件不同（路徑與工具都變了），重點看數量級與瓶頸位置。</p>
+
+  <div class="chart-box">
+    <div id="chart" role="img" aria-label="燒錄時間長條圖：pyOCD stock 129.9 秒，fast_flash 經 DERP 60.7 秒，GitHub runner DERP 26.6 秒，GitHub runner direct 20.7 秒"></div>
+    <p class="chart-note">runner 兩筆為實測區間的代表值：DERP 路徑 19.7–26.6s、direct 路徑 20.7–23.1s，路徑抖動的影響有時大於 direct/DERP 的差異。fast_flash 60.7s 是 VM 經 DERP（RTT 約 235 ms）的數字。</p>
+  </div>
+
+  <div class="card">
+    <table>
+      <tr><th>項目</th><th>數字</th></tr>
+      <tr><td>目標晶片</td><td>M2L31KIDAE，512 KB ReRAM / 168 KB SRAM，PDID <code>0x01F31040</code>，DP IDCODE <code>0x0BF11477</code></td></tr>
+      <tr><td>燒錄檔案</td><td>Template.bin，7,236 bytes，燒入 APROM <code>0x0</code>，read-back verify 一致</td></tr>
+      <tr><td>Round trip 次數</td><td>stock 約 550 次 → fast_flash 134 次 → 再優化後 48 次（dry-run 計數）</td></tr>
+      <tr><td>RTT</td><td>direct 147–175 ms；DERP（香港）207–235 ms；VM 通道約 235 ms</td></tr>
+      <tr><td>分段瓶頸</td><td>start 約 7.8–10.3s、verify 約 4.6–5.8s（20 秒級 run）</td></tr>
+      <tr><td>板端韌體</td><td>app 1,179,776 bytes，partition 剩 23%；MicroLink 驗證時 free heap 約 8.4 MB</td></tr>
+      <tr><td>CI 時間</td><td>Build DAP firmware 約 3 分鐘；Deploy Template.bin 約 1 分鐘（fast_flash 本身約 21 秒）</td></tr>
+      <tr><td>Port 一覽</td><td>TCP 3240（DAP）、TCP 1234（UART）、UDP 51820（WireGuard listen）</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 06 LED ============ -->
+<section id="led">
+  <h2><span class="no">06</span>LED 燈示對照</h2>
+  <p class="sec-sub">點下面的狀態，看板上那顆 WS2812 會怎麼亮。呼吸週期 1.6 秒、亮度壓低不刺眼；通訊青閃疊加在階段色之上。</p>
+  <div class="card">
+    <div class="led-sim">
+      <div class="led-stage">
+        <div class="led" id="led-dot"></div>
+        <div class="led-name" id="led-name">IDLE</div>
+      </div>
+      <div>
+        <div class="led-btns" id="led-btns"></div>
+        <p id="led-desc"></p>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <table>
+      <tr><th>狀態</th><th>燈號</th><th>誰觸發</th></tr>
+      <tr><td>Erase</td><td>紅色呼吸</td><td>host 經 vendor command type <code>0x04</code> 通知</td></tr>
+      <tr><td>Program</td><td>黃色呼吸</td><td>同上</td></tr>
+      <tr><td>Verify</td><td>藍色呼吸</td><td>同上</td></tr>
+      <tr><td>通訊流量</td><td>青色短閃（疊加）</td><td>板端 hook DAP / TCP2UART 收發</td></tr>
+      <tr><td>Idle（已連 tailnet）</td><td>全滅</td><td>預設狀態</td></tr>
+      <tr><td>未連上 tailnet</td><td>紫色慢閃</td><td>板端依 MicroLink 連線狀態</td></tr>
+      <tr><td>階段逾時</td><td>30 秒自動熄滅</td><td>防 host 斷線卡燈</td></tr>
+    </table>
+    <p style="color:var(--muted);font-size:14.5px;margin:0">Keil 等其他工具燒錄時不送階段通知，所以沒有紅/黃/藍；青色通訊閃與紫色連線燈照常運作。</p>
+  </div>
+</section>
+
+<!-- ============ 07 timeline ============ -->
+<section id="timeline">
+  <h2><span class="no">07</span>兩天時間軸</h2>
+  <p class="sec-sub">2026-12-12 下午提出需求，到 12-13 中午 LED 燈示推上 main 收尾。</p>
+  <div class="card">
+    <div class="timeline">
+      <div class="tl-day">12-12（六）</div>
+      <div class="tl-item"><b>提出需求，選定 MicroLink</b>
+        <p>目標：雲端與 CI 能遠端燒錄家裡的 DAPLink。官方 Tailscale 跑不進 ESP32，選社群 MicroLink 整合進 elaphureLink 韌體。</p></div>
+      <div class="tl-item"><b>MicroLink 驗證：v1 crash → v2 → v3 成功</b>
+        <p>ESP-IDF v6.1 netif callback 誤解 <code>netif-&gt;state</code> 造成 panic；v2 只修一檔、crash 換位置，v3 兩檔四處全修後連上 tailnet（香港 DERP），free heap 約 8.4 MB。</p></div>
+      <div class="tl-item"><b>整合進 DAP 韌體，遠端燒錄打通</b>
+        <p>開 PSRAM、sdkconfig 調整、app_main 初始化。3240 handshake 成功、SWD 讀到 DP IDCODE；確認目標是 M2L31KIDAE 後，以 pyOCD + 自寫 plugin + 官方 FLM 燒入 Template.bin，129.9 秒，verify 一致。</p></div>
+      <div class="tl-item"><b>TCP2UART 驗證，fast_flash 加速</b>
+        <p>1234 收到 target 印的 Hello World。反組譯 FLM 證明可大塊燒、erase 是 stub，fast_flash 把時間砍到 60.7 秒。</p></div>
+      <div class="tl-item"><b>上傳 repo，GitHub Actions deploy 上線</b>
+        <p>deploy workflow 加入 TCP2UART 擷取與 uart-log artifact；runner 經 tailnet 燒錄成功。</p></div>
+
+      <div class="tl-day">12-13（日）</div>
+      <div class="tl-item"><b>燒錄再加速：TCP_NODELAY</b>
+        <p>host plugin 關 Nagle，dry-run 28.2s → 18.1s。分段計時定位瓶頸在 start 與 verify。</p></div>
+      <div class="tl-item"><b>DERP / direct 路徑對照</b>
+        <p>deploy 前後印 status + ping，證實 direct 打通（RTT 147–175 ms）；釐清 MicroLink listen port 是 51820，路由器 forward 的正確對象。</p></div>
+      <div class="tl-item"><b>Merge 回 main，repo 只剩一條 branch</b>
+        <p>MicroLink 合併主線（<code>4fd2ca8</code>），build + deploy 兩 run success；actions 升級 Node 24 majors（<code>9a72f72</code>），authkey 警告依決定保留。</p></div>
+      <div class="tl-item"><b>RGB LED 燈示實作、上板、推上 main</b>
+        <p>Erase 紅 / Program 黃 / Verify 藍呼吸、通訊青閃、idle 全滅、未連紫閃。實測燈號正確，推上 main（<code>fb5ff63</code>），CI 路徑再驗通過（fast_flash 20.7s，direct）。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 08 limits ============ -->
+<section id="limits">
+  <h2><span class="no">08</span>限制與下一步</h2>
+  <p class="sec-sub">目前已知、刻意接受或留待之後處理的項目。</p>
+  <div class="card">
+    <table>
+      <tr><th>項目</th><th>現況與選項</th></tr>
+      <tr><td>VM 永遠 DERP</td><td>通道無 UDP，無法 direct；要更快只能減少 round trip，或改從 runner 燒錄</td></tr>
+      <tr><td>authkey 警告</td><td>GitHub action 提示改 OAuth client；已決定先不換，功能正常、警告保留</td></tr>
+      <tr><td>台灣無 DERP</td><td>home DERP 在香港；自架 custom DERP 可壓 RTT，需改韌體 region 設定</td></tr>
+      <tr><td>direct 穩定性</td><td>路由器 DHCP 保留板子 LAN IP + UDP forward 51820 可協助打洞（非 CGNAT 才有效）</td></tr>
+      <tr><td>燒錄瓶頸</td><td>start 約 8–10s、verify 約 5s；verify 改 FLM checksum 是下一個加速點</td></tr>
+      <tr><td>Keil 無階段色</td><td>其他工具不送 LED vendor command；通訊閃與連線燈不受影響</td></tr>
+      <tr><td>韌體含 Wi-Fi 設定</td><td>燒錄包內含家中 Wi-Fi 帳密，只燒 app 保留 NVS 授權；不要外流或 commit</td></tr>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p>Repo：<a href="https://github.com/wosayttn/Wi-Fi-DAPLink" target="_blank" rel="noopener">github.com/wosayttn/Wi-Fi-DAPLink</a>（main）· 本頁整理自 2026-12-12 至 12-13 的實際開發與驗證紀錄。</p>
+</footer>
+
+</main>
+</div>
+</div>
+
+
+
+<div class="doc-crosslink">操作步驟（接腳、連線方式、排錯）請切換到上方「使用手冊」分頁；本分頁內容同 <a href="docs/system-overview.html">docs/system-overview.html</a>。</div>
+</section>
+
+<script>
+
     function copyCode(btn) {
       const code = btn.previousElementSibling.innerText;
       navigator.clipboard.writeText(code).then(() => {
@@ -1117,6 +1931,141 @@ python -m esptool --chip esp32s3 -p COM44 -b 921600 --before default-reset --aft
       const h = location.hash.replace("#", "");
       if (h) activateTab(h, false);
     });
-  </script>
+  
+</script>
+<script>
+
+(function(){
+  "use strict";
+
+  /* ---- scrollspy ---- */
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav.toc a"));
+  var map = {};
+  links.forEach(function(a){ map[a.getAttribute("href").slice(1)] = a; });
+  if ("IntersectionObserver" in window) {
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) {
+          links.forEach(function(a){ a.classList.remove("active"); });
+          var a = map[e.target.id];
+          if (a) a.classList.add("active");
+        }
+      });
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    Object.keys(map).forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) obs.observe(el);
+    });
+  }
+
+  /* ---- performance chart (single data source) ---- */
+  var data = [
+    { label: "pyOCD stock（VM · DERP）", value: 129.9 },
+    { label: "fast_flash（VM · DERP）", value: 60.7 },
+    { label: "GitHub runner（DERP）", value: 26.6 },
+    { label: "GitHub runner（direct）", value: 20.7 }
+  ];
+  var W = 720, rowH = 52, top = 14, labelW = 232, plotW = W - labelW - 74;
+  var maxV = 140; /* axis domain 0..140s, derived to cover max 129.9 */
+  var H = top + data.length * rowH + 34;
+  var ticks = [0, 35, 70, 105, 140];
+  function x(v){ return labelW + (v / maxV) * plotW; }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" font-family="JetBrains Mono, monospace">';
+  ticks.forEach(function(t){
+    svg += '<line x1="' + x(t) + '" y1="' + top + '" x2="' + x(t) + '" y2="' + (top + data.length * rowH) + '" stroke="var(--line)" stroke-width="1"/>';
+    svg += '<text x="' + x(t) + '" y="' + (H - 10) + '" font-size="12" fill="var(--muted)" text-anchor="middle">' + t + 's</text>';
+  });
+  data.forEach(function(d, i){
+    var y = top + i * rowH + 8, bh = 26;
+    svg += '<text x="' + (labelW - 12) + '" y="' + (y + bh / 2 + 5) + '" font-size="13.5" fill="var(--ink)" text-anchor="end" font-family="Noto Sans TC, sans-serif">' + d.label + '</text>';
+    svg += '<rect x="' + labelW + '" y="' + y + '" width="' + Math.max(2, x(d.value) - labelW) + '" height="' + bh + '" rx="6" fill="var(--accent)" opacity="' + (0.45 + i * 0.18) + '"/>';
+    svg += '<text x="' + (x(d.value) + 10) + '" y="' + (y + bh / 2 + 5) + '" font-size="14" font-weight="700" fill="var(--accent-ink)">' + d.value.toFixed(1) + 's</text>';
+  });
+  svg += '</svg>';
+  document.getElementById("chart").innerHTML = svg;
+
+  /* ---- LED simulator ---- */
+  var states = [
+    { id:"idle",    name:"IDLE",    label:"Idle 全滅",      sw:"#22303d", cls:"",
+      desc:"沒有動作、且已連上 tailnet 時全滅——安靜就是正常。開機紫閃熄掉的那一刻，就是連上 tailnet 了。" },
+    { id:"erase",   name:"ERASE",   label:"Erase 紅呼吸",   sw:"#ff3b30", cls:"erase",
+      desc:"Erase 階段紅色呼吸（1.6 秒週期）。host 在階段開始時經 vendor command type 0x04 通知板子。" },
+    { id:"program", name:"PROGRAM", label:"Program 黃呼吸", sw:"#ffcc00", cls:"program",
+      desc:"Program 階段黃色呼吸。32 KB chunk 一次 ProgramPage，期間青色通訊閃會疊加在黃色之上。" },
+    { id:"verify",  name:"VERIFY",  label:"Verify 藍呼吸",  sw:"#2f7bff", cls:"verify",
+      desc:"Verify 階段藍色呼吸，read-back 比對中。結束後回到全滅；若 host 斷線，30 秒後自動熄滅不卡燈。" },
+    { id:"traffic", name:"TRAFFIC", label:"通訊青閃",       sw:"#19d3da", cls:"traffic",
+      desc:"DAP 指令或 TCP2UART 有流量時青色短閃，疊加在階段色上。Keil 燒錄沒有階段色，但這個閃爍照常。" },
+    { id:"offline", name:"OFFLINE", label:"未連 tailnet 紫閃", sw:"#9b5cff", cls:"offline",
+      desc:"還沒連上 tailnet 時紫色慢閃，兼作連線指示：開機先紫閃，連上後熄滅。" }
+  ];
+  var dot = document.getElementById("led-dot");
+  var nameEl = document.getElementById("led-name");
+  var descEl = document.getElementById("led-desc");
+  var btnBox = document.getElementById("led-btns");
+  var btns = states.map(function(s){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = '<span class="sw" style="background:' + s.sw + '"></span>' + s.label;
+    b.addEventListener("click", function(){ select(s); });
+    btnBox.appendChild(b);
+    return b;
+  });
+  function select(s){
+    dot.className = "led" + (s.cls ? " " + s.cls : "");
+    nameEl.textContent = s.name;
+    descEl.textContent = s.desc;
+    states.forEach(function(o, i){
+      btns[i].setAttribute("aria-pressed", o === s ? "true" : "false");
+    });
+  }
+  select(states[1]);
+})();
+
+</script>
+<script>
+
+(function () {
+  var btns = Array.prototype.slice.call(document.querySelectorAll('.doc-tab-btn'));
+  var panels = { manual: document.getElementById('panel-manual'),
+                 overview: document.getElementById('panel-overview') };
+  function activate(name, push) {
+    if (!panels[name]) name = 'manual';
+    btns.forEach(function (b) {
+      var on = b.getAttribute('data-tab') === name;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Object.keys(panels).forEach(function (k) {
+      panels[k].classList.toggle('active', k === name);
+    });
+    if (push) history.replaceState(null, '', '#' + name);
+  }
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      activate(b.getAttribute('data-tab'), true);
+      window.scrollTo(0, 0);
+    });
+  });
+  function fromHash() {
+    var h = location.hash.slice(1);
+    if (h === 'manual' || h === 'overview') { activate(h, false); return; }
+    if (h) {
+      var el = document.getElementById(h);
+      if (el) {
+        var panel = el.closest('.doc-panel');
+        if (panel) activate(panel.id.replace('panel-', ''), false);
+        setTimeout(function () { el.scrollIntoView(); }, 0);
+        return;
+      }
+    }
+    activate('manual', false);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+
+</script>
 </body>
 </html>
