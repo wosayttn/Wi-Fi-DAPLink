@@ -1,0 +1,153 @@
+name: Deploy Project.bin to M5531
+
+# Flashes deploy/Project.bin to the M5531 target (APROM 0x00100000)
+# through the Wi-Fi DAPLink board, which is reachable on the tailnet
+# at 100.100.67.5:3240 (elaphureLink protocol, pyOCD + official
+# NuMicroM55_DFP flash algorithm). M5531 is ADIv6: pyOCD sends the
+# dormant-to-SWD activation sequence automatically.
+#
+# Required repository secret:
+#   TS_AUTHKEY - Tailscale auth key (ephemeral, reusable) so the
+#                runner can join the tailnet and reach the board.
+#                Create one at https://login.tailscale.com/admin/settings/keys
+#
+# The board and target must be powered on. Uses fast_flash.py at
+# 2 MHz SWD clock with FLM Verify. After flashing, the target's UART
+# print log is captured via TCP2UART (port 1234) and uploaded as the
+# uart-log artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bin:
+        description: "Binary to flash (repo-relative path)"
+        default: "deploy/Project.bin"
+      target:
+        description: "pyOCD target type"
+        default: "m5531h2ljae"
+      board_host:
+        description: "DAP board tailnet address"
+        default: "100.100.67.5"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/Project.bin"
+      - ".github/workflows/deploy-m5531.yml"
+
+concurrency:
+  group: deploy-m5531
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Join tailnet
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          hostname: github-deploy-m5531
+
+      - name: Check board reachable
+        run: |
+          for i in $(seq 1 30); do
+            if timeout 5 bash -c "</dev/tcp/${{ inputs.board_host || '100.100.67.5' }}/3240" 2>/dev/null; then
+              echo "board reachable"; exit 0
+            fi
+            echo "waiting for board... $i"; sleep 5
+          done
+          echo "board not reachable on tailnet"; exit 1
+
+      - name: Show tailnet path (DERP or direct)
+        run: |
+          echo "===== tailscale status ====="
+          tailscale status || true
+          echo "===== tailscale ping board ====="
+          tailscale ping -c 3 "${{ inputs.board_host || '100.100.67.5' }}" || true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pyOCD
+        run: pip install pyocd==0.47.0
+
+      - name: Download NuMicroM55 CMSIS pack
+        run: |
+          curl -fsSL -o NuMicroM55_DFP.pack \
+            https://raw.githubusercontent.com/OpenNuvoton/cmsis-packs/master/Nuvoton_DFP/Nuvoton.NuMicroM55_DFP.3.1.5.pack
+          ls -l NuMicroM55_DFP.pack
+
+      - name: Start UART capture (TCP2UART)
+        working-directory: tools/pyocd
+        run: |
+          nohup python capture_uart.py \
+            --host "${{ inputs.board_host || '100.100.67.5' }}" \
+            --duration 300 \
+            --output "$GITHUB_WORKSPACE/uart.log" \
+            > "$GITHUB_WORKSPACE/uart-capture.out" 2>&1 &
+          echo $! > "$GITHUB_WORKSPACE/uart-capture.pid"
+          sleep 3
+          cat "$GITHUB_WORKSPACE/uart-capture.out"
+
+      - name: Flash Project.bin
+        working-directory: tools/pyocd
+        run: |
+          python fast_flash.py \
+            "$GITHUB_WORKSPACE/${{ inputs.bin || 'deploy/Template.bin' }}" \
+            --target "${{ inputs.target || 'm5531h2ljae' }}" \
+            --pack "$GITHUB_WORKSPACE/NuMicroM55_DFP.pack" \
+            --flm M5531_AP_2M.FLM \
+            --frequency 2000000 \
+            --host "${{ inputs.board_host || '100.100.67.5' }}" \
+            --base 0x100000
+
+      - name: Show tailnet path after flash
+        if: always()
+        run: |
+          echo "===== tailscale status (after flash) ====="
+          tailscale status || true
+          echo "===== tailscale ping board (after flash) ====="
+          tailscale ping -c 3 "${{ inputs.board_host || '100.100.67.5' }}" || true
+
+      - name: Collect target UART log
+        if: always()
+        run: |
+          # Give the target a few seconds to print after reset.
+          sleep 8
+          kill "$(cat "$GITHUB_WORKSPACE/uart-capture.pid")" 2>/dev/null || true
+          sleep 1
+          echo "===== target UART raw data (hex dump) ====="
+          xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null || true
+          echo "===== target UART log string ====="
+          # Print the raw captured bytes as text; non-printable bytes
+          # from bridge backlog show as '.'.
+          tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
+          echo
+          echo "===== capture session output ====="
+          cat "$GITHUB_WORKSPACE/uart-capture.out" || true
+          # Also put the UART log on the run summary page.
+          {
+            echo "## Target UART raw data"
+            echo '```'
+            xxd "$GITHUB_WORKSPACE/uart.log" 2>/dev/null || true
+            echo '```'
+            echo "## Target UART log"
+            echo '```'
+            tr -c '[:print:]\n' '.' < "$GITHUB_WORKSPACE/uart.log" || true
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload UART log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: uart-log
+          path: |
+            uart.log
+            uart-capture.out
+          if-no-files-found: ignore

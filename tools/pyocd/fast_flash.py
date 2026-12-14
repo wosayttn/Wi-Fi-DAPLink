@@ -64,6 +64,15 @@ def load_algo(pack_path, flm_name, ram_start, ram_size):
         algo = PackFlashAlgo(io.BytesIO(z.read(names[0])))
     layout = algo.get_pyocd_flash_algo(
         CHUNK, RamRegion(start=ram_start, length=ram_size))
+    # get_pyocd_flash_algo does not expose Verify; derive its entry PC
+    # the same way (BKPT header 4 bytes + symbol offset, Thumb bit).
+    if "Verify" in algo.symbols:
+        layout["pc_verify"] = (layout["load_address"] + 4
+                               + algo.symbols["Verify"]) | 1
+    # Sector size from the FLM flash info (M5531: 8 KB, M2L31: 4 KB);
+    # erasing in smaller steps wastes one algo call per extra sector.
+    layout["sector_size"] = algo.sector_sizes[0][1] \
+        if algo.sector_sizes else 4096
     return algo, layout
 
 
@@ -82,7 +91,9 @@ def call_algo(target, layout, entry_pc, args):
     while time.monotonic() < deadline:
         if str(target.get_state()).endswith("HALTED"):
             return target.read_core_register("r0")
-        time.sleep(0.02)
+        # Each poll is a DAP round trip (~235 ms over DERP); polling
+        # faster than the link RTT only queues extra round trips.
+        time.sleep(0.05)
     raise TimeoutError(f"algo call pc=0x{entry_pc:08x} did not halt")
 
 
@@ -95,6 +106,8 @@ def main():
     ap.add_argument("--base", default="0x0")
     ap.add_argument("--host", default=None)
     ap.add_argument("--frequency", type=int, default=4000000)
+    ap.add_argument("--connect-mode", default="halt",
+                    choices=["halt", "pre-reset", "under-reset", "attach"])
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     base = int(args.base, 0)
@@ -109,12 +122,13 @@ def main():
         "target_override": args.target,
         "pack": args.pack,
         "frequency": args.frequency,
+        "connect_mode": args.connect_mode,
     })
     t0 = time.monotonic()
-    marks = [("start", t0)]
+    marks = [("start", t0, 0)]
 
     def mark(name):
-        marks.append((name, time.monotonic()))
+        marks.append((name, time.monotonic(), counter.writes))
 
     def led(phase):
         # Board RGB LED phase indication; failures only warn
@@ -138,20 +152,22 @@ def main():
               f"PDID=0x{target.read32(0x40000000):08x}", flush=True)
         print(f"algo load=0x{layout['load_address']:08x} "
               f"buffer=0x{layout['page_buffers'][0]:08x} "
-              f"page_size={algo.page_size} sector=4096", flush=True)
+              f"page_size={algo.page_size} "
+              f"sector={layout['sector_size']}", flush=True)
 
         target.halt()
-        # Load algorithm blob into SRAM.
+        # Load algorithm blob into SRAM. No readback: a corrupt algo
+        # load fails Init/ProgramPage/Verify below, and the final
+        # verify still guards the image. Saves ~3 round trips.
         blob = b"".join(w.to_bytes(4, "little")
                         for w in layout["instructions"])
         target.write_memory_block8(layout["load_address"], list(blob))
-        readback = bytes(target.read_memory_block8(
-            layout["load_address"], len(blob)))
-        assert readback == blob, "algo SRAM readback mismatch"
-        print(f"algo loaded ({len(blob)} bytes, readback OK)", flush=True)
+        print(f"algo loaded ({len(blob)} bytes)", flush=True)
         mark("algo_load")
 
-        sectors = list(range(base, base + len(image), 4096))
+        sector_size = layout["sector_size"]
+        first_sector = base - (base % sector_size)
+        sectors = list(range(first_sector, base + len(image), sector_size))
         chunks = [(base + off, image[off:off + CHUNK])
                   for off in range(0, len(image), CHUNK)]
         est = len(sectors) + len(chunks) * 2 + 3
@@ -173,16 +189,38 @@ def main():
                 assert rc == 0, f"EraseSector 0x{sector:x} rc={rc}"
             mark("erase")
             led(LED_PROGRAM)
+            # Verify each chunk with the FLM Verify() while the chunk
+            # is still in the SRAM buffer: one algo call instead of
+            # reading the whole image back over the link. FLM Verify
+            # returns addr+size on success, failing address otherwise.
+            # Falls back to readback if the FLM has no Verify symbol
+            # or the call errors.
+            use_flm_verify = "pc_verify" in layout
             for addr, chunk in chunks:
                 target.write_memory_block8(buf, list(chunk))
                 rc = call_algo(target, layout, layout["pc_program_page"],
                                [addr, len(chunk), buf])
                 assert rc == 0, f"ProgramPage 0x{addr:x} rc={rc}"
+                if use_flm_verify:
+                    try:
+                        rc = call_algo(target, layout, layout["pc_verify"],
+                                       [addr, len(chunk), buf])
+                    except Exception as exc:
+                        print(f"warning: FLM Verify failed ({exc}); "
+                              "falling back to readback verify",
+                              flush=True)
+                        use_flm_verify = False
+                    else:
+                        assert rc == addr + len(chunk), \
+                            f"Verify mismatch at 0x{rc:x}"
             mark("program")
             led(LED_VERIFY)
-            # Verify by reading back in blocks (pipelined by pyOCD).
-            data = bytes(target.read_memory_block8(base, len(image)))
-            assert data == image, "verify readback mismatch"
+            if use_flm_verify:
+                print("verified via FLM Verify", flush=True)
+            else:
+                data = bytes(target.read_memory_block8(base, len(image)))
+                assert data == image, "verify readback mismatch"
+                print("verified via readback", flush=True)
             mark("verify")
             rc = call_algo(target, layout, layout["pc_unInit"], [0])
             assert rc == 0, f"UnInit rc={rc}"
@@ -196,8 +234,8 @@ def main():
         session.close()
     mark("done")
     phases = " ".join(
-        f"{name}={marks[i + 1][1] - t:.1f}s"
-        for i, (name, t) in enumerate(marks[:-1]))
+        f"{name}={marks[i + 1][1] - t:.1f}s/{marks[i + 1][2] - rt}rt"
+        for i, (name, t, rt) in enumerate(marks[:-1]))
     print(f"phases: {phases}")
     print(f"round trips: writes={counter.writes} reads={counter.reads} "
           f"elapsed={time.monotonic()-t0:.1f}s")
