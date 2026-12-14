@@ -108,6 +108,16 @@ def main():
     ap.add_argument("--frequency", type=int, default=4000000)
     ap.add_argument("--connect-mode", default="halt",
                     choices=["halt", "pre-reset", "under-reset", "attach"])
+    ap.add_argument("--dormant", action="store_true",
+                    help="ADIv6 targets (e.g. M5531): switch through "
+                         "dormant state (dap_swj_use_dormant). Required "
+                         "when the DP powers up dormant; without it the "
+                         "default DebugPortSetup sequence only sends "
+                         "JTAG-to-SWD and readdp fails with No ACK. "
+                         "Leave off for ADIv5 targets (M2L31).")
+    ap.add_argument("--connect-retries", type=int, default=5,
+                    help="session.open() attempts, lowering SWD clock "
+                         "each retry (default 5)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     base = int(args.base, 0)
@@ -115,28 +125,72 @@ def main():
     if len(image) % 4:
         image += b"\xff" * (4 - len(image) % 4)
 
-    probe = make_probe(host=args.host)
-    counter = CountingInterface(probe._link._interface)
-    probe._link._interface = counter
-    session = Session(probe, options={
-        "target_override": args.target,
-        "pack": args.pack,
-        "frequency": args.frequency,
-        "connect_mode": args.connect_mode,
-    })
     t0 = time.monotonic()
     marks = [("start", t0, 0)]
+    counter = None
+    rt_base = 0  # round trips from failed connect attempts
 
     def mark(name):
-        marks.append((name, time.monotonic(), counter.writes))
+        marks.append((name, time.monotonic(), rt_base + counter.writes))
 
     def led(phase):
         # Board RGB LED phase indication; failures only warn
         # (set_led_phase swallows exceptions), never fail flashing.
         # CountingInterface passes this through via __getattr__.
+        # Flush pyOCD deferred transfers first: set_led_phase reads
+        # its own response inline, so an outstanding DAP response
+        # would be consumed as the LED reply and desync framing.
+        if session is not None:
+            try:
+                session.target.flush()
+            except Exception:
+                pass
         counter.set_led_phase(phase)
 
-    session.open()
+    # Connect with retries: M5531 (ADIv6) intermittently answers
+    # WAIT/FAULT/No ACK during DebugPortSetup/Start, especially right
+    # after power-up or a previous session. Recreate probe+session per
+    # attempt (a failed open can leave framing desynced), wait between
+    # attempts, and step the SWD clock down. All attempts failing
+    # re-raises the last error; nothing is masked.
+    freqs = []
+    for f in (args.frequency, 1000000, 500000, 100000):
+        if f <= args.frequency and f not in freqs:
+            freqs.append(f)
+    session = None
+    last_exc = None
+    for attempt in range(1, args.connect_retries + 1):
+        freq = freqs[min(attempt - 1, len(freqs) - 1)]
+        probe = make_probe(host=args.host)
+        counter = CountingInterface(probe._link._interface)
+        probe._link._interface = counter
+        session = Session(probe, options={
+            "target_override": args.target,
+            "pack": args.pack,
+            "frequency": freq,
+            "connect_mode": args.connect_mode,
+            "dap_swj_use_dormant": args.dormant,
+        })
+        try:
+            session.open()
+            if attempt > 1:
+                print(f"connected on attempt {attempt} "
+                      f"at {freq} Hz", flush=True)
+            break
+        except Exception as exc:
+            last_exc = exc
+            rt_base += counter.writes
+            print(f"connect attempt {attempt}/{args.connect_retries} "
+                  f"at {freq} Hz failed: {exc}", flush=True)
+            try:
+                session.close()
+            except Exception:
+                pass
+            session = None
+            if attempt < args.connect_retries:
+                time.sleep(3)
+    if session is None:
+        raise last_exc
     mark("session_open")
     try:
         target = session.target
@@ -148,8 +202,11 @@ def main():
         if ram is not None:
             ram_start, ram_size = ram.start, ram.length
         algo, layout = load_algo(args.pack, args.flm, ram_start, ram_size)
-        print(f"target {target.part_number} "
-              f"PDID=0x{target.read32(0x40000000):08x}", flush=True)
+        try:
+            pdid = f"0x{target.read32(0x40000000):08x}"
+        except Exception as exc:  # informational only, never fatal
+            pdid = f"unreadable ({exc})"
+        print(f"target {target.part_number} PDID={pdid}", flush=True)
         print(f"algo load=0x{layout['load_address']:08x} "
               f"buffer=0x{layout['page_buffers'][0]:08x} "
               f"page_size={algo.page_size} "
@@ -237,7 +294,8 @@ def main():
         f"{name}={marks[i + 1][1] - t:.1f}s/{marks[i + 1][2] - rt}rt"
         for i, (name, t, rt) in enumerate(marks[:-1]))
     print(f"phases: {phases}")
-    print(f"round trips: writes={counter.writes} reads={counter.reads} "
+    print(f"round trips: writes={rt_base + counter.writes} "
+          f"reads={counter.reads} "
           f"elapsed={time.monotonic()-t0:.1f}s")
     print("FAST_FLASH_OK" if not args.dry_run else "DRY_RUN_OK")
 

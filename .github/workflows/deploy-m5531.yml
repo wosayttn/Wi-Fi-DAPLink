@@ -102,6 +102,7 @@ jobs:
             --pack "$GITHUB_WORKSPACE/NuMicroM55_DFP.pack" \
             --flm M5531_AP_2M.FLM \
             --frequency 2000000 \
+            --dormant \
             --host "${{ inputs.board_host || '100.100.67.5' }}" \
             --base 0x100000
 
