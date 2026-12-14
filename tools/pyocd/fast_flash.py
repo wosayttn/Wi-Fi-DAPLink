@@ -97,6 +97,39 @@ def call_algo(target, layout, entry_pc, args):
     raise TimeoutError(f"algo call pc=0x{entry_pc:08x} did not halt")
 
 
+def core_unusable_reason(target):
+    """Return why core discovery failed, or None if the core is usable.
+
+    When the attached chip does not match --target (e.g. the M2L31
+    deploy running while an M5531 is wired up), session.open() can
+    still succeed: the DP answers, but SCS creation faults and the
+    selected core has no register map. Without this check the first
+    call_algo() dies with a raw KeyError traceback
+    ("register r0 not available in this CPU").
+
+    The reliable discriminator is core register access, not PDID/SCS
+    reads: a healthy M5531 occasionally faults PDID/SCS reads yet
+    flashes fine, but its core registers are always readable. A
+    mismatched target fails here before anything is erased.
+    """
+    problem = None
+    core = getattr(target, "selected_core", None)
+    if core is None:
+        problem = "no core discovered"
+    else:
+        try:
+            core.check_reg_list(["r0", "sp", "lr", "pc", "xpsr"])
+        except Exception as exc:
+            problem = f"core register map incomplete ({exc})"
+        else:
+            try:
+                target.halt()
+                target.read_core_register("r0")
+            except Exception as exc:
+                problem = f"core registers unreadable ({exc})"
+    return problem
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("file")
@@ -173,6 +206,18 @@ def main():
         })
         try:
             session.open()
+            # session.open() can succeed with broken core discovery
+            # (DP answers, SCS faults, no register map) when the
+            # attached chip mismatches --target or the target is in
+            # a bad state. Treat that as a failed connect attempt so
+            # retries (fresh session, lower clock) get a chance; a
+            # genuinely mismatched target fails every attempt and
+            # exits with a clear message below instead of a raw
+            # KeyError traceback from the first call_algo().
+            problem = core_unusable_reason(session.target)
+            if problem is not None:
+                raise ConnectionError(
+                    f"core discovery failed: {problem}")
             if attempt > 1:
                 print(f"connected on attempt {attempt} "
                       f"at {freq} Hz", flush=True)
@@ -190,6 +235,14 @@ def main():
             if attempt < args.connect_retries:
                 time.sleep(3)
     if session is None:
+        if isinstance(last_exc, ConnectionError) and \
+                str(last_exc).startswith("core discovery failed"):
+            raise SystemExit(
+                f"error: cannot flash: {last_exc}. "
+                f"Check that the attached target matches "
+                f"--target {args.target}, is powered, and SWD "
+                "wiring (SWDIO/SWCLK/nRESET/GND) is correct. "
+                "Nothing was erased.")
         raise last_exc
     mark("session_open")
     try:
