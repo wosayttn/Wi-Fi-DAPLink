@@ -24,11 +24,13 @@ and reports the estimated round trips. It does not erase or program.
 """
 import argparse
 import io
+import struct
 import time
 import zipfile
 
 from elaphurelink_pyocd import (LED_ERASE, LED_IDLE, LED_PROGRAM,
-                                LED_VERIFY, make_probe)
+                                LED_VERIFY, ElaphureLinkInterface,
+                                make_probe)
 from pyocd.core.memory_map import RamRegion
 from pyocd.core.session import Session
 from pyocd.target.pack.flash_algo import PackFlashAlgo
@@ -117,10 +119,14 @@ def core_unusable_reason(target):
     if core is None:
         problem = "no core discovered"
     else:
-        try:
-            core.check_reg_list(["r0", "sp", "lr", "pc", "xpsr"])
-        except Exception as exc:
-            problem = f"core register map incomplete ({exc})"
+        # NOTE: pyOCD check_reg_list() takes register *indices*, not
+        # names; passing names always raises KeyError ("register r0
+        # not available") even on a healthy core. Check by_name.
+        by_name = core.core_registers.by_name
+        missing = [r for r in ("r0", "sp", "lr", "pc", "xpsr")
+                   if r not in by_name]
+        if missing:
+            problem = f"core register map incomplete (missing {missing})"
         else:
             try:
                 target.halt()
@@ -128,6 +134,83 @@ def core_unusable_reason(target):
             except Exception as exc:
                 problem = f"core registers unreadable ({exc})"
     return problem
+
+
+def _swj_packet(length, bits):
+    packet = bytearray([0x12, 0 if length == 256 else length])
+    for _ in range((length + 7) // 8):
+        packet.append(bits & 0xFF)
+        bits >>= 8
+    return bytes(packet)
+
+
+def segger_wake(host, dormant):
+    """SEGGER-style recovery for a target stuck in reset loop.
+
+    M5531 with no bootable APROM0 image cycles reset->boot->invalid->
+    lockup and the DP answers WAIT/No ACK (SEGGER KB: Nuvoton
+    M5531). Their fallback: power down the DP, pulse pin reset, then
+    retry with increasing delay (83 ms + 10 ms steps, 10 tries).
+    Best-effort only: never raises, returns True if DP IDCODE reads
+    back with ACK OK.
+    """
+    iface = ElaphureLinkInterface(host)
+    try:
+        iface.open()
+        iface.raw_command(bytes([0x02, 0x01]))  # DAP_Connect SWD
+        iface.raw_command(bytes([0x11]) + struct.pack("<I", 500000))
+        if dormant:
+            for length, bits in [(51, 0xFFFFFFFFFFFFFF),
+                                 (39, 0x33BBBBBA),
+                                 (136, 0x19BC0EA2E3DDAFE986852D956209F392FF),
+                                 (12, 0x01A0),
+                                 (51, 0xFFFFFFFFFFFFFF),
+                                 (2, 0)]:
+                iface.raw_command(_swj_packet(length, bits))
+        else:
+            for length, bits in [(51, 0xFFFFFFFFFFFFFF), (16, 0xE79E),
+                                 (51, 0xFFFFFFFFFFFFFF), (8, 0)]:
+                iface.raw_command(_swj_packet(length, bits))
+        # Read IDCODE first: a CTRL/STAT write as the first transfer
+        # after dormant activation answers protocol-error ACK on
+        # this target (verified on board); a read first avoids it.
+        iface.raw_command(bytes([0x05, 0x00, 0x01, 0x02]))
+        # DP CTRL/STAT write 0: clear CDBGPWRUPREQ/CSYSPWRUPREQ.
+        iface.raw_command(bytes([0x05, 0x00, 0x01, 0x04])
+                          + struct.pack("<I", 0))
+        # DAP_SWJ_Pins: assert nRESET (bit5) 10 ms, then release.
+        iface.raw_command(bytes([0x10, 0x00, 0x20])
+                          + struct.pack("<I", 10000))
+        iface.raw_command(bytes([0x10, 0x20, 0x20])
+                          + struct.pack("<I", 0))
+        for i in range(10):
+            time.sleep((83 + 10 * i) / 1000)
+            # Probe first: pin reset usually leaves the DP in SWD
+            # mode, and re-running dormant activation on a live DP
+            # knocks it back to dormant (verified on board). Only
+            # re-activate + request debug power if the probe fails.
+            resp = iface.raw_command(bytes([0x05, 0x00, 0x01, 0x02]))
+            if len(resp) >= 3 and resp[2] == 0b001:  # ACK OK
+                return True
+            if dormant:
+                for length, bits in [(51, 0xFFFFFFFFFFFFFF),
+                                     (39, 0x33BBBBBA),
+                                     (136, 0x19BC0EA2E3DDAFE986852D956209F392FF),
+                                     (12, 0x01A0),
+                                     (51, 0xFFFFFFFFFFFFFF),
+                                     (2, 0)]:
+                    iface.raw_command(_swj_packet(length, bits))
+            iface.raw_command(bytes([0x05, 0x00, 0x01, 0x04])
+                              + struct.pack("<I", 0x50000000))
+        return False
+    except Exception as exc:
+        print(f"warning: segger_wake failed ({exc})", flush=True)
+        return False
+    finally:
+        try:
+            iface.close()
+        except Exception:
+            pass
 
 
 def main():
@@ -233,6 +316,12 @@ def main():
                 pass
             session = None
             if attempt < args.connect_retries:
+                # SEGGER-style recovery before retrying: DP power-down
+                # + pin reset + delayed IDCODE scan, for targets
+                # stuck in an APROM0 reset loop answering WAIT/No ACK.
+                woke = segger_wake(args.host, args.dormant)
+                print(f"segger_wake: DP {'responding' if woke else 'still silent'}",
+                      flush=True)
                 time.sleep(3)
     if session is None:
         if isinstance(last_exc, ConnectionError) and \

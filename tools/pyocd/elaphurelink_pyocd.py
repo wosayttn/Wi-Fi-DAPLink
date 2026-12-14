@@ -192,6 +192,16 @@ class ElaphureLinkInterface(Interface):
             print(f"warning: LED phase update failed ({exc}); "
                   "continuing without LED indication", flush=True)
 
+    def raw_command(self, data):
+        """Send one raw CMSIS-DAP command, return its response bytes.
+
+        For recovery sequences (dormant wake, DP power-down, pin
+        reset) that must run outside a pyOCD session. Caller must
+        ensure no DAP response is outstanding.
+        """
+        self.write(bytes(data))
+        return self.read()
+
     def read_swo(self):
         raise NotImplementedError("SWO not supported over elaphureLink")
 
