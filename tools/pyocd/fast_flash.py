@@ -158,7 +158,7 @@ def segger_wake(host, dormant):
     try:
         iface.open()
         iface.raw_command(bytes([0x02, 0x01]))  # DAP_Connect SWD
-        iface.raw_command(bytes([0x11]) + struct.pack("<I", 500000))
+        iface.raw_command(bytes([0x11]) + struct.pack("<I", 2000000))
         if dormant:
             for length, bits in [(51, 0xFFFFFFFFFFFFFF),
                                  (39, 0x33BBBBBA),
@@ -221,7 +221,9 @@ def main():
     ap.add_argument("--target", default="m2l31kidae")
     ap.add_argument("--base", default="0x0")
     ap.add_argument("--host", default=None)
-    ap.add_argument("--frequency", type=int, default=4000000)
+    ap.add_argument("--frequency", type=int, default=2000000,
+                    help="SWD clock in Hz (default 2000000); "
+                         "retries keep this clock, no downshift")
     ap.add_argument("--connect-mode", default="halt",
                     choices=["halt", "pre-reset", "under-reset", "attach"])
     ap.add_argument("--dormant", action="store_true",
@@ -232,8 +234,8 @@ def main():
                          "JTAG-to-SWD and readdp fails with No ACK. "
                          "Leave off for ADIv5 targets (M2L31).")
     ap.add_argument("--connect-retries", type=int, default=5,
-                    help="session.open() attempts, lowering SWD clock "
-                         "each retry (default 5)")
+                    help="session.open() attempts at the fixed SWD "
+                         "clock (default 5)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     base = int(args.base, 0)
@@ -267,16 +269,12 @@ def main():
     # WAIT/FAULT/No ACK during DebugPortSetup/Start, especially right
     # after power-up or a previous session. Recreate probe+session per
     # attempt (a failed open can leave framing desynced), wait between
-    # attempts, and step the SWD clock down. All attempts failing
-    # re-raises the last error; nothing is masked.
-    freqs = []
-    for f in (args.frequency, 1000000, 500000, 100000):
-        if f <= args.frequency and f not in freqs:
-            freqs.append(f)
+    # attempts, always at the same SWD clock (no downshift). All
+    # attempts failing re-raises the last error; nothing is masked.
     session = None
     last_exc = None
     for attempt in range(1, args.connect_retries + 1):
-        freq = freqs[min(attempt - 1, len(freqs) - 1)]
+        freq = args.frequency
         probe = make_probe(host=args.host)
         counter = CountingInterface(probe._link._interface)
         probe._link._interface = counter
@@ -293,7 +291,7 @@ def main():
             # (DP answers, SCS faults, no register map) when the
             # attached chip mismatches --target or the target is in
             # a bad state. Treat that as a failed connect attempt so
-            # retries (fresh session, lower clock) get a chance; a
+            # retries (fresh session) get a chance; a
             # genuinely mismatched target fails every attempt and
             # exits with a clear message below instead of a raw
             # KeyError traceback from the first call_algo().
