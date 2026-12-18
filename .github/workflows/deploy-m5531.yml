@@ -1,6 +1,6 @@
-name: Deploy Project.bin to M5531
+name: Deploy Project.hex to M5531
 
-# Flashes deploy/Project.bin to the M5531 target (APROM 0x00100000)
+# Flashes deploy/Project.hex to the M5531 target (APROM 0x00100000)
 # through the Wi-Fi DAPLink board, which is reachable on the tailnet
 # at 100.100.67.5:3240 (elaphureLink protocol, pyOCD + official
 # NuMicroM55_DFP flash algorithm). M5531 is ADIv6: pyOCD sends the
@@ -19,9 +19,9 @@ name: Deploy Project.bin to M5531
 on:
   workflow_dispatch:
     inputs:
-      bin:
-        description: "Binary to flash (repo-relative path)"
-        default: "deploy/Project.bin"
+      hex:
+        description: "Intel HEX file to flash (repo-relative path)"
+        default: "deploy/Project.hex"
       target:
         description: "pyOCD target type"
         default: "m5531h2ljae"
@@ -31,7 +31,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "deploy/Project.bin"
+      - "deploy/Project.hex"
       - ".github/workflows/deploy-m5531.yml"
 
 concurrency:
@@ -93,18 +93,17 @@ jobs:
           sleep 3
           cat "$GITHUB_WORKSPACE/uart-capture.out"
 
-      - name: Flash Project.bin
+      - name: Flash Project.hex
         working-directory: tools/pyocd
         run: |
           python fast_flash.py \
-            "$GITHUB_WORKSPACE/${{ inputs.bin || 'deploy/Template.bin' }}" \
+            "$GITHUB_WORKSPACE/${{ inputs.hex || 'deploy/Project.hex' }}" \
             --target "${{ inputs.target || 'm5531h2ljae' }}" \
             --pack "$GITHUB_WORKSPACE/NuMicroM55_DFP.pack" \
             --flm M5531_AP_2M.FLM \
             --frequency 2000000 \
             --dormant \
-            --host "${{ inputs.board_host || '100.100.67.5' }}" \
-            --base 0x100000
+            --host "${{ inputs.board_host || '100.100.67.5' }}"
 
       - name: Show tailnet path after flash
         if: always()

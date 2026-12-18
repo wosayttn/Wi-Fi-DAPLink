@@ -1,6 +1,6 @@
-name: Deploy Template.bin to M2L31
+name: Deploy Template.hex to M2L31
 
-# Flashes deploy/Template.bin to the M2L31KIDAE target through the
+# Flashes deploy/Template.hex to the M2L31KIDAE target through the
 # Wi-Fi DAPLink board, which is reachable on the tailnet at
 # 100.100.67.5:3240 (elaphureLink protocol, pyOCD + official
 # NuMicroM23_DFP flash algorithm).
@@ -19,9 +19,9 @@ name: Deploy Template.bin to M2L31
 on:
   workflow_dispatch:
     inputs:
-      bin:
-        description: "Binary to flash (repo-relative path)"
-        default: "deploy/Template.bin"
+      hex:
+        description: "Intel HEX file to flash (repo-relative path)"
+        default: "deploy/Template.hex"
       target:
         description: "pyOCD target type"
         default: "m2l31kidae"
@@ -94,15 +94,14 @@ jobs:
           sleep 3
           cat "$GITHUB_WORKSPACE/uart-capture.out"
 
-      - name: Flash Template.bin
+      - name: Flash Template.hex
         working-directory: tools/pyocd
         run: |
           python fast_flash.py \
-            "$GITHUB_WORKSPACE/${{ inputs.bin || 'deploy/Template.bin' }}" \
+            "$GITHUB_WORKSPACE/${{ inputs.hex || 'deploy/Template.hex' }}" \
             --target "${{ inputs.target || 'm2l31kidae' }}" \
             --pack "$GITHUB_WORKSPACE/NuMicroM23_DFP.pack" \
-            --host "${{ inputs.board_host || '100.100.67.5' }}" \
-            --base 0x0
+            --host "${{ inputs.board_host || '100.100.67.5' }}"
 
       - name: Show tailnet path after flash
         if: always()
