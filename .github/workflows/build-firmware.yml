@@ -10,12 +10,6 @@ name: Build DAP firmware (MicroLink)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "firmware/**"
-      - ".github/workflows/build-firmware.yml"
-
 jobs:
   build:
     runs-on: ubuntu-latest

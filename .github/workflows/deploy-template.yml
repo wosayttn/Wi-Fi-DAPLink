@@ -28,13 +28,6 @@ on:
       board_host:
         description: "DAP board tailnet address"
         default: "100.100.67.5"
-  push:
-    branches: [main]
-    paths:
-      - "deploy/**"
-      - "tools/pyocd/**"
-      - ".github/workflows/deploy-template.yml"
-
 concurrency:
   group: deploy-m2l31
   cancel-in-progress: false
