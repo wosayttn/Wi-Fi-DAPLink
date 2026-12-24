@@ -100,7 +100,7 @@ static void handle_line(char *line)
                 fflush(stdout);
                 return;
             }
-            esp_err_t err = wifi_nvs_set(ssid, pass);
+            esp_err_t err = dap_wifi_nvs_set(ssid, pass);
             if (err == ESP_OK) {
                 printf("OK wifi saved ssid=%s pass=%s\r\n",
                        ssid, pass[0] ? "set" : "empty");
@@ -116,8 +116,8 @@ static void handle_line(char *line)
             char ip[24] = {0};
             bool has_pass = false;
             bool from_nvs = false;
-            wifi_get_status(ssid, sizeof(ssid), &has_pass, &from_nvs,
-                            ip, sizeof(ip));
+            dap_wifi_get_status(ssid, sizeof(ssid), &has_pass, &from_nvs,
+                                ip, sizeof(ip));
             printf("OK wifi source=%s ssid=%s pass=%s ip=%s\r\n",
                    from_nvs ? "nvs" : "default",
                    ssid[0] ? ssid : "(none)",
@@ -128,7 +128,7 @@ static void handle_line(char *line)
         }
 
         if (strcmp(argv[1], "clear") == 0) {
-            esp_err_t err = wifi_nvs_clear();
+            esp_err_t err = dap_wifi_nvs_clear();
             if (err == ESP_OK) {
                 printf("OK wifi cleared\r\n");
             } else {

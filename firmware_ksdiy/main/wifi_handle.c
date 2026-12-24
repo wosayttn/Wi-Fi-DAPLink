@@ -205,7 +205,7 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base,
 
 #endif /* CONFIG_IDF_TARGET_ESP8266 */
 
-bool wifi_nvs_get(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
+bool dap_wifi_nvs_get(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
 {
     nvs_handle_t h;
     if (nvs_open(WIFI_NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
@@ -227,7 +227,7 @@ bool wifi_nvs_get(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
     return true;
 }
 
-esp_err_t wifi_nvs_set(const char *ssid, const char *pass)
+esp_err_t dap_wifi_nvs_set(const char *ssid, const char *pass)
 {
     nvs_handle_t h;
     esp_err_t err = nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &h);
@@ -262,7 +262,7 @@ esp_err_t wifi_nvs_set(const char *ssid, const char *pass)
     return ESP_OK;
 }
 
-esp_err_t wifi_nvs_clear(void)
+esp_err_t dap_wifi_nvs_clear(void)
 {
     nvs_handle_t h;
     esp_err_t err = nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &h);
@@ -280,13 +280,13 @@ esp_err_t wifi_nvs_clear(void)
     return err;
 }
 
-void wifi_get_status(char *ssid_out, size_t ssid_len,
+void dap_wifi_get_status(char *ssid_out, size_t ssid_len,
                      bool *has_pass_out, bool *from_nvs_out,
                      char *ip_out, size_t ip_len)
 {
     char nvs_ssid[33] = {0};
     char nvs_pass[65] = {0};
-    if (wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
+    if (dap_wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
         copy_cstr(ssid_out, ssid_len, nvs_ssid);
         if (has_pass_out) *has_pass_out = (nvs_pass[0] != '\0');
         if (from_nvs_out) *from_nvs_out = true;
@@ -304,7 +304,7 @@ static void ssid_change() {
 
     char nvs_ssid[33] = {0};
     char nvs_pass[65] = {0};
-    if (wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
+    if (dap_wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
         copy_wifi_field(wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid), nvs_ssid);
         copy_wifi_field(wifi_config.sta.password, sizeof(wifi_config.sta.password), nvs_pass);
         copy_cstr(s_active_ssid, sizeof(s_active_ssid), nvs_ssid);
