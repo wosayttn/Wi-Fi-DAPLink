@@ -20,6 +20,7 @@
 #include "main/timer.h"
 #include "main/wifi_configuration.h"
 #include "main/wifi_handle.h"
+#include "main/wifi_cli.h"
 #include "main/led_status.h"
 
 #include "components/corsacOTA/src/corsacOTA.h"
@@ -179,6 +180,10 @@ void app_main() {
         }
     }
 
+    /* Start UART0 CLI before wifi_init() blocks in wait_for_ip() so Wi-Fi
+     * credentials can be provisioned into NVS over USB serial anytime. */
+    wifi_cli_start();
+
     wifi_init();
 
     /* MicroLink: join the tailnet so DAP (3240) and UART bridge (1234)
@@ -198,7 +203,7 @@ void app_main() {
             .enable_stun = true,
             .enable_disco = true,
             .max_peers = CONFIG_ML_MAX_PEERS,
-            .wifi_tx_power_dbm = 13,
+            .wifi_tx_power_dbm = 20,
         };
         microlink_t *ml = microlink_init(&ml_config);
         if (ml) {

@@ -12,7 +12,7 @@ set(COMPONENT_SRCS
     "./source/swd_host.c")
 
 if(NOT IDF_TARGET STREQUAL "esp8266")
-    set(COMPONENT_REQUIRES esp_hal_gpio esp_hal_clock esp_hal_gpspi)
+    set(COMPONENT_REQUIRES esp_hal_gpio esp_hal_clock esp_hal_gpspi esp_rom)
 endif()
 
 register_component()

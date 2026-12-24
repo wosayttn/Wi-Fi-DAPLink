@@ -1,4 +1,5 @@
 #include "components/elaphureLink/elaphureLink_protocol.h"
+#include "components/DAP/include/swd_host.h"
 
 #include "main/DAP_handle.h"
 #include "main/led_status.h"
@@ -257,6 +258,29 @@ uint32_t el_vendor_command(const uint8_t *request, uint8_t *response)
         *response++ = 0;
         *response++ = 0;
         ret = 4;
+        break;
+    }
+    case EL_VENDOR_RESET_HALT: {
+        /* request now points at [len_hi, len_lo, adi_version, flags] */
+        uint16_t payload_len = ((uint16_t)request[0] << 8) | request[1];
+        uint8_t adi_version = (payload_len >= 1) ? request[2] : 0;
+        uint8_t flags = (payload_len >= 2) ? request[3] : 1;
+        uint32_t dpidr = 0;
+        uint32_t dhcsr = 0;
+        uint8_t status = swd_atomic_reset_and_halt(adi_version, flags,
+                                                   &dpidr, &dhcsr);
+        response[0] = status;
+        response[1] = 0x00;
+        response[2] = 0x08;
+        response[3] = (uint8_t)(dpidr >> 0);
+        response[4] = (uint8_t)(dpidr >> 8);
+        response[5] = (uint8_t)(dpidr >> 16);
+        response[6] = (uint8_t)(dpidr >> 24);
+        response[7] = (uint8_t)(dhcsr >> 0);
+        response[8] = (uint8_t)(dhcsr >> 8);
+        response[9] = (uint8_t)(dhcsr >> 16);
+        response[10] = (uint8_t)(dhcsr >> 24);
+        ret = 12;
         break;
     }
     default:
