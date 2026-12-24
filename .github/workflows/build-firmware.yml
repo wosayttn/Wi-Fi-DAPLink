@@ -1,25 +1,41 @@
 name: Build DAP firmware (MicroLink)
 
-# Builds firmware/ (wireless-esp8266-dap + MicroLink Tailscale client)
-# for ESP32-S3 with ESP-IDF v6.1.1 and uploads the flash images.
-# Flash only the app at 0x10000 to preserve NVS (Tailscale node keys).
+# Builds firmware/ and firmware_ksdiy/ (wireless-esp8266-dap + MicroLink
+# Tailscale client) for ESP32-S3 with ESP-IDF v6.1.1 and uploads the flash
+# images. Flash only the app at 0x10000 to preserve NVS (Tailscale node keys).
 #
-# Note: firmware/main/wifi_configuration.h contains placeholder Wi-Fi
-# credentials in this repo; fill in real SSID/password before building
-# a board image for your network.
+# Note: main/wifi_configuration.h contains placeholder Wi-Fi credentials in
+# this repo; fill in real SSID/password before building a board image for
+# your network.
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'firmware/**'
+      - 'firmware_ksdiy/**'
+      - '.github/workflows/build-firmware.yml'
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
       image: espressif/idf:v6.1.1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dir: firmware_ksdiy
+            artifact: daplink-ksdiy-firmware
+          - dir: firmware
+            artifact: daplink-microlink-firmware
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build firmware
-        working-directory: firmware
+      - name: Build ${{ matrix.dir }}
+        working-directory: ${{ matrix.dir }}
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
@@ -29,9 +45,9 @@ jobs:
       - name: Upload flash images
         uses: actions/upload-artifact@v7
         with:
-          name: daplink-microlink-firmware
+          name: ${{ matrix.artifact }}
           path: |
-            firmware/build/wireless_esp_dap.bin
-            firmware/build/bootloader/bootloader.bin
-            firmware/build/partition_table/partition-table.bin
+            ${{ matrix.dir }}/build/wireless_esp_dap.bin
+            ${{ matrix.dir }}/build/bootloader/bootloader.bin
+            ${{ matrix.dir }}/build/partition_table/partition-table.bin
           if-no-files-found: error

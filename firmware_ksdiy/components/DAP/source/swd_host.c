@@ -27,6 +27,12 @@
 #include "components/DAP/include/DAP.h"
 #include "components/DAP/include/target_family.h"
 #include "components/DAP/include/swd_host.h"
+#if !defined(CONFIG_IDF_TARGET_ESP8266)
+#include "esp_rom_sys.h"
+#define swd_delay_us(us) esp_rom_delay_us(us)
+#else
+#define swd_delay_us(us) PIN_DELAY_SLOW(((uint32_t)(us)) * ((CPU_CLOCK / 1000000U + DELAY_SLOW_CYCLES - 1U) / DELAY_SLOW_CYCLES))
+#endif
 
 // Default NVIC and Core debug base addresses
 // TODO: Read these addresses from ROM.
@@ -1221,6 +1227,234 @@ uint8_t swd_set_target_state_sw(target_state_t state)
     return 1;
 }
 
+static uint8_t swd_abort_and_clear(void)
+{
+    return swd_write_dp(DP_ABORT,
+                        DAPABORT | STKCMPCLR | STKERRCLR | WDERRCLR | ORUNERRCLR);
+}
+
+static void swd_dormant_to_swd(void)
+{
+    static const uint8_t jtag_to_dormant[5] = { 0xBA, 0xBB, 0xBB, 0x33, 0x00 };
+    static const uint8_t selection_alert[17] = {
+        0xFF,
+        0x92, 0xF3, 0x09, 0x62, 0x95, 0x2D, 0x85, 0x86,
+        0xE9, 0xAF, 0xDD, 0xE3, 0xA2, 0x0E, 0xBC, 0x19
+    };
+    static const uint8_t swd_activation[2] = { 0xA0, 0x01 };
+    static const uint8_t idle_zero[1] = { 0x00 };
+
+    swd_reset();
+    SWJ_Sequence(39, jtag_to_dormant);
+    SWJ_Sequence(136, selection_alert);
+    SWJ_Sequence(12, swd_activation);
+    swd_reset();
+    SWJ_Sequence(8, idle_zero);
+}
+
+/* Probe-before-Dormant DP wake:
+ * - Always try standard line-reset + 0xE79E + line-reset + idle + DPIDR first.
+ * - If DPIDR answers ACK OK, the DP is already awake; NEVER send dormant
+ *   activation (re-sending dormant on a live ADIv6 DP knocks it back dormant).
+ * - If adi_version == 5 (ADIv5), never send dormant activation.
+ * - Otherwise (adi_version == 0 or 6), send ADIv6 dormant activation once
+ *   and re-read DPIDR. */
+static uint8_t swd_wake_dp(uint8_t adi_version, uint32_t *dp_idcode)
+{
+    uint32_t id = 0;
+    uint8_t idle_zero = 0x00;
+
+    dap_state.select = 0xffffffff;
+    dap_state.csw = 0xffffffff;
+
+    swd_reset();
+    swd_switch(0xE79E);
+    swd_reset();
+    SWJ_Sequence(8, &idle_zero);
+
+    if (swd_read_dp(DP_IDCODE, &id) && id != 0 && id != 0xFFFFFFFFU) {
+        if (dp_idcode) *dp_idcode = id;
+        return 1;
+    }
+
+    if (adi_version == 5) {
+        return 0;
+    }
+
+    swd_dormant_to_swd();
+    id = 0;
+    if (swd_read_dp(DP_IDCODE, &id) && id != 0 && id != 0xFFFFFFFFU) {
+        if (dp_idcode) *dp_idcode = id;
+        return 1;
+    }
+    return 0;
+}
+
+static uint8_t swd_power_up_dp(void)
+{
+    uint32_t tmp = 0;
+
+    dap_state.select = 0xffffffff;
+    dap_state.csw = 0xffffffff;
+
+    swd_abort_and_clear();
+    if (!swd_write_dp(DP_SELECT, 0)) {
+        return 0;
+    }
+    if (!swd_write_dp(DP_CTRL_STAT, CSYSPWRUPREQ | CDBGPWRUPREQ)) {
+        return 0;
+    }
+    for (int i = 0; i < 100; i++) {
+        if (!swd_read_dp(DP_CTRL_STAT, &tmp)) {
+            return 0;
+        }
+        if ((tmp & (CDBGPWRUPACK | CSYSPWRUPACK)) ==
+                (CDBGPWRUPACK | CSYSPWRUPACK)) {
+            swd_write_dp(DP_SELECT, 0);
+            return 1;
+        }
+        swd_delay_us(200);
+    }
+    return 0;
+}
+
+static uint8_t swd_sysreset_and_catch(uint32_t *dhcsr_out)
+{
+    uint32_t val = 0;
+
+    dap_state.select = 0xffffffff;
+    dap_state.csw = 0xffffffff;
+
+    if (!swd_write_word(DBG_HCSR, DBGKEY | C_DEBUGEN | C_HALT)) {
+        return 0;
+    }
+    if (!swd_write_word(DBG_EMCR, TRCENA | VC_CORERESET)) {
+        return 0;
+    }
+    /* SYSRESETREQ preserves debug logic (DHCSR.C_DEBUGEN + DEMCR.VC_CORERESET)
+     * on NuMicro M251/M252 (where pin nRESET clears DEMCR) and M5531, halting
+     * cleanly at instruction 0 of Reset_Handler before MPU/Cache/Sleep run.
+     * The AIRCR write itself may get aborted as reset asserts; ignore rc. */
+    (void)swd_write_word(NVIC_AIRCR, VECTKEY | SYSRESETREQ);
+
+    for (int i = 0; i < 200; i++) {
+        swd_delay_us(500);
+        dap_state.csw = 0xffffffff;
+        if (swd_read_word(DBG_HCSR, &val)) {
+            if (val & S_HALT) {
+                (void)swd_write_word(DBG_EMCR, 0);
+                swd_clear_errors();
+                swd_write_dp(DP_SELECT, 0);
+                if (dhcsr_out) *dhcsr_out = val;
+                return 1;
+            }
+        } else {
+            swd_abort_and_clear();
+            dap_state.select = 0xffffffff;
+        }
+    }
+    if (dhcsr_out) *dhcsr_out = val;
+    return 0;
+}
+
+uint8_t swd_atomic_reset_and_halt(uint8_t adi_version, uint8_t flags,
+                                  uint32_t *dp_idcode_out, uint32_t *dhcsr_out)
+{
+    const uint8_t catch_reset = (flags & 0x01U) != 0U;
+    const uint8_t force_pin   = (flags & 0x02U) != 0U;
+    uint32_t dpidr = 0;
+    uint32_t dhcsr = 0;
+
+    if (dp_idcode_out) *dp_idcode_out = 0;
+    if (dhcsr_out) *dhcsr_out = 0;
+
+    /* Preserve host SWD clock/speed configuration; only configure pins if
+     * DAP_Connect(SWD) has not been called yet. */
+    if (DAP_Data.debug_port != DAP_PORT_SWD) {
+        DAP_Data.debug_port = DAP_PORT_SWD;
+        if (SWD_TransferSpeed != kTransfer_SPI) {
+            PORT_SWD_SETUP();
+        }
+    }
+
+    /* Fast path: when AP is reachable and pin reset is not forced, do
+     * SYSRESETREQ + VC_CORERESET directly (zero free-run window). */
+    if (!force_pin) {
+        if (swd_wake_dp(adi_version, &dpidr) && swd_power_up_dp()) {
+            if (catch_reset) {
+                if (swd_sysreset_and_catch(&dhcsr)) {
+                    if (dp_idcode_out) *dp_idcode_out = dpidr;
+                    if (dhcsr_out) *dhcsr_out = dhcsr;
+                    return 0;
+                }
+            } else if (swd_write_word(DBG_HCSR, DBGKEY | C_DEBUGEN | C_HALT)) {
+                for (int i = 0; i < 50; i++) {
+                    if (swd_read_word(DBG_HCSR, &dhcsr) && (dhcsr & S_HALT)) {
+                        swd_clear_errors();
+                        swd_write_dp(DP_SELECT, 0);
+                        if (dp_idcode_out) *dp_idcode_out = dpidr;
+                        if (dhcsr_out) *dhcsr_out = dhcsr;
+                        return 0;
+                    }
+                    swd_delay_us(200);
+                }
+            }
+        }
+    }
+
+    /* Recovery path for sleeping / Deep-Power-Down / locked-up targets:
+     * 1. Assert nRESET low for 10 ms; wake and power up DP while held low.
+     * 2. Release nRESET and immediately poll DHCSR halt in a tight 200 us
+     *    loop locally on the ESP32 (<1 ms race window, no Wi-Fi RTT).
+     * 3. Once halted, issue SYSRESETREQ + VC_CORERESET so the core lands
+     *    cleanly at instruction 0 of Reset_Handler. */
+    PIN_nRESET_OUT(0);
+    osDelay(10);
+    (void)swd_wake_dp(adi_version, &dpidr);
+    (void)swd_power_up_dp();
+    PIN_nRESET_OUT(1);
+
+    uint8_t caught = 0;
+    for (int i = 0; i < 250; i++) {
+        if (i > 0) {
+            swd_delay_us(200);
+            if ((i % 5) == 0) {
+                /* Re-verify DP wake/power in case target pin-reset reset the DP. */
+                if (!swd_wake_dp(adi_version, &dpidr) || !swd_power_up_dp()) {
+                    continue;
+                }
+            } else {
+                swd_abort_and_clear();
+                dap_state.select = 0xffffffff;
+                dap_state.csw = 0xffffffff;
+            }
+        } else {
+            dap_state.select = 0xffffffff;
+            dap_state.csw = 0xffffffff;
+        }
+
+        if (swd_write_word(DBG_HCSR, DBGKEY | C_DEBUGEN | C_HALT)) {
+            if (catch_reset) {
+                if (swd_sysreset_and_catch(&dhcsr)) {
+                    caught = 1;
+                    break;
+                }
+            } else if (swd_read_word(DBG_HCSR, &dhcsr) && (dhcsr & S_HALT)) {
+                caught = 1;
+                break;
+            }
+        }
+    }
+
+    PIN_nRESET_OUT(1);
+    swd_clear_errors();
+    swd_write_dp(DP_SELECT, 0);
+
+    if (dp_idcode_out) *dp_idcode_out = dpidr;
+    if (dhcsr_out) *dhcsr_out = dhcsr;
+    return caught ? 0 : (dpidr ? 2 : 1);
+}
+
 // Non-destructive boot-time probe: read ARM DP IDCODE and Nuvoton NuMicro SYS_PDID.
 // Returns: 0 = no SWD target, 1 = DP IDCODE read only (PDID unreadable), 2 = DP IDCODE + PDID read OK.
 uint8_t swd_probe_nuvoton_pdid(uint32_t *dp_idcode, uint32_t *pdid, uint32_t *pdid_addr)
@@ -1228,8 +1462,6 @@ uint8_t swd_probe_nuvoton_pdid(uint32_t *dp_idcode, uint32_t *pdid, uint32_t *pd
     uint8_t result = 0;
     uint32_t id = 0;
     uint32_t val = 0;
-    uint32_t tmp = 0;
-    uint8_t idle_zero = 0x00;
 
     if (dp_idcode) *dp_idcode = 0;
     if (pdid) *pdid = 0;
@@ -1240,39 +1472,15 @@ uint8_t swd_probe_nuvoton_pdid(uint32_t *dp_idcode, uint32_t *pdid, uint32_t *pd
 
     swd_init();
 
-    // JTAG-to-SWD switch sequence and DP IDCODE read (no hardware reset)
-    swd_reset();
-    swd_switch(0xE79E);
-    swd_reset();
-    SWJ_Sequence(8, &idle_zero);
-
-    if (!swd_read_dp(DP_IDCODE, &id) || id == 0 || id == 0xFFFFFFFFU) {
+    // Probe-before-Dormant: supports both ADIv5 (M251) and ADIv6 (M5531).
+    if (!swd_wake_dp(0, &id)) {
         goto cleanup;
     }
 
     if (dp_idcode) *dp_idcode = id;
     result = 1;
 
-    if (!swd_clear_errors()) {
-        goto cleanup;
-    }
-    if (!swd_write_dp(DP_SELECT, 0)) {
-        goto cleanup;
-    }
-    if (!swd_write_dp(DP_CTRL_STAT, CSYSPWRUPREQ | CDBGPWRUPREQ)) {
-        goto cleanup;
-    }
-
-    int i;
-    for (i = 0; i < 100; i++) {
-        if (!swd_read_dp(DP_CTRL_STAT, &tmp)) {
-            goto cleanup;
-        }
-        if ((tmp & (CDBGPWRUPACK | CSYSPWRUPACK)) == (CDBGPWRUPACK | CSYSPWRUPACK)) {
-            break;
-        }
-    }
-    if (i == 100) {
+    if (!swd_power_up_dp()) {
         goto cleanup;
     }
 
@@ -1296,7 +1504,7 @@ uint8_t swd_probe_nuvoton_pdid(uint32_t *dp_idcode, uint32_t *pdid, uint32_t *pd
             result = 2;
             break;
         }
-        swd_clear_errors();
+        swd_abort_and_clear();
     }
 
     swd_clear_errors();

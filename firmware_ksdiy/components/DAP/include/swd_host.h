@@ -71,6 +71,13 @@ void swd_set_reset_connect(SWD_CONNECT_TYPE type);
 void swd_set_soft_reset(uint32_t soft_reset_type);
 uint8_t JTAG2SWD(void);
 uint8_t swd_probe_nuvoton_pdid(uint32_t *dp_idcode, uint32_t *pdid, uint32_t *pdid_addr);
+/* Atomic target reset + halt at instruction 0 of Reset_Handler.
+ * adi_version: 0=auto (probe-before-dormant), 5=ADIv5 (never dormant),
+ *              6=ADIv6 (probe-before-dormant)
+ * flags: bit0=catch_reset (SYSRESETREQ + VC_CORERESET), bit1=force_pin_reset
+ * Returns 0 on success (core halted), non-zero error code otherwise. */
+uint8_t swd_atomic_reset_and_halt(uint8_t adi_version, uint8_t flags,
+                                  uint32_t *dp_idcode_out, uint32_t *dhcsr_out);
 
 #ifdef __cplusplus
 }

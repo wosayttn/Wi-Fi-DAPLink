@@ -23,6 +23,14 @@
  * The board cannot distinguish erase/program/verify on SWD, so the
  * host tool (tools/pyocd/fast_flash.py) drives this. */
 #define EL_VENDOR_LED_PHASE             0x4
+/* Atomic target reset + halt executed locally on ESP32 (<1 ms after nRESET
+ * release, avoiding Wi-Fi/TCP RTT race against sleep/MPU/lockup firmware).
+ * Request:  [0x88, 0x05, 0x00, 0x02, adi_version, flags]
+ *           adi_version: 0=auto, 5=ADIv5, 6=ADIv6 (probe-before-dormant)
+ *           flags: bit0=catch_reset (SYSRESETREQ+VC_CORERESET), bit1=force_pin
+ * Response: [0x88, status, 0x00, 0x08, dpidr(LE32), dhcsr(LE32)]
+ *           status: 0=halted OK, 1=no DP, 2=DP ok but core not halted */
+#define EL_VENDOR_RESET_HALT            0x5
 
 typedef struct
 {
