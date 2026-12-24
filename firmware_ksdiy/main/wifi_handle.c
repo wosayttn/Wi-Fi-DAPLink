@@ -63,6 +63,36 @@ const int IPV6_GOTIP_BIT = BIT1;
 
 static void ssid_change();
 
+static void copy_cstr(char *dst, size_t dst_size, const char *src)
+{
+    if (!dst || dst_size == 0) {
+        return;
+    }
+    if (!src) {
+        dst[0] = '\0';
+        return;
+    }
+    size_t len = strlen(src);
+    if (len >= dst_size) {
+        len = dst_size - 1;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+static void copy_wifi_field(uint8_t *dst, size_t dst_size, const char *src)
+{
+    memset(dst, 0, dst_size);
+    if (!src) {
+        return;
+    }
+    size_t len = strlen(src);
+    if (len > dst_size) {
+        len = dst_size;
+    }
+    memcpy(dst, src, len);
+}
+
 #ifdef CONFIG_IDF_TARGET_ESP8266
 static esp_err_t event_handler(void *ctx, system_event_t *event) {
     /* For accessing reason codes in case of disconnection */
@@ -174,36 +204,6 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base,
 }
 
 #endif /* CONFIG_IDF_TARGET_ESP8266 */
-
-static void copy_cstr(char *dst, size_t dst_size, const char *src)
-{
-    if (!dst || dst_size == 0) {
-        return;
-    }
-    if (!src) {
-        dst[0] = '\0';
-        return;
-    }
-    size_t len = strlen(src);
-    if (len >= dst_size) {
-        len = dst_size - 1;
-    }
-    memcpy(dst, src, len);
-    dst[len] = '\0';
-}
-
-static void copy_wifi_field(uint8_t *dst, size_t dst_size, const char *src)
-{
-    memset(dst, 0, dst_size);
-    if (!src) {
-        return;
-    }
-    size_t len = strlen(src);
-    if (len > dst_size) {
-        len = dst_size;
-    }
-    memcpy(dst, src, len);
-}
 
 bool wifi_nvs_get(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
 {
