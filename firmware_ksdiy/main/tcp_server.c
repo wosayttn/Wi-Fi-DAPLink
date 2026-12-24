@@ -116,6 +116,20 @@ void tcp_server_task(void *pvParameters)
             }
             setsockopt(kSock, SOL_SOCKET, SO_KEEPALIVE, (void *)&on, sizeof(on));
             setsockopt(kSock, IPPROTO_TCP, TCP_NODELAY, (void *)&on, sizeof(on));
+            /* Prevent half-open dead Wi-Fi sockets from locking up the single-client
+             * DAP server for 2 hours (LWIP default TCP_KEEPIDLE=7200s):
+             * probe after 5s idle, 3x2s probes (=11s dead-peer detection), plus
+             * 30s recv / 10s send socket timeouts. */
+            int keep_idle = 5;
+            int keep_intvl = 2;
+            int keep_cnt = 3;
+            struct timeval rcv_tv = { .tv_sec = 30, .tv_usec = 0 };
+            struct timeval snd_tv = { .tv_sec = 10, .tv_usec = 0 };
+            setsockopt(kSock, IPPROTO_TCP, TCP_KEEPIDLE, &keep_idle, sizeof(keep_idle));
+            setsockopt(kSock, IPPROTO_TCP, TCP_KEEPINTVL, &keep_intvl, sizeof(keep_intvl));
+            setsockopt(kSock, IPPROTO_TCP, TCP_KEEPCNT, &keep_cnt, sizeof(keep_cnt));
+            setsockopt(kSock, SOL_SOCKET, SO_RCVTIMEO, &rcv_tv, sizeof(rcv_tv));
+            setsockopt(kSock, SOL_SOCKET, SO_SNDTIMEO, &snd_tv, sizeof(snd_tv));
             os_printf("Socket accepted\r\n");
 
             // Read header

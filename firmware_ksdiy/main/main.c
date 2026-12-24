@@ -205,7 +205,7 @@ void app_main() {
             .enable_stun = true,
             .enable_disco = true,
             .max_peers = CONFIG_ML_MAX_PEERS,
-            .wifi_tx_power_dbm = 13,
+            .wifi_tx_power_dbm = 20,
         };
         microlink_t *ml = microlink_init(&ml_config);
         if (ml) {

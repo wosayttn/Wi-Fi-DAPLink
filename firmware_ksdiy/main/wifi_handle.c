@@ -324,7 +324,10 @@ static void ssid_change() {
         s_active_from_nvs = false;
         ssid_index++;
     }
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_STA_IF, &wifi_config));
+    esp_err_t err = esp_wifi_set_config(WIFI_STA_IF, &wifi_config);
+    if (err != ESP_OK && err != ESP_ERR_WIFI_STOP_STATE) {
+        ESP_ERROR_CHECK(err);
+    }
 }
 
 static void wait_for_ip() {
