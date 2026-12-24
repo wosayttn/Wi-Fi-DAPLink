@@ -20,6 +20,7 @@
 #include "main/timer.h"
 #include "main/wifi_configuration.h"
 #include "main/wifi_handle.h"
+#include "main/wifi_cli.h"
 #include "main/led_status.h"
 #include "main/lcd_status.h"
 
@@ -180,6 +181,10 @@ void app_main() {
             ESP_LOGW("SWD_PROBE", "No SWD target detected at boot");
         }
     }
+
+    /* Start UART0 CLI before wifi_init() blocks in wait_for_ip() so Wi-Fi
+     * credentials can be provisioned into NVS over USB serial anytime. */
+    wifi_cli_start();
 
     wifi_init();
 

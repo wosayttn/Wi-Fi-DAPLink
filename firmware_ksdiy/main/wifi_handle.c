@@ -1,10 +1,12 @@
 #include "sdkconfig.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <stdint.h>
 #include <sys/param.h>
 
 #include "main/wifi_configuration.h"
+#include "main/wifi_handle.h"
 #include "main/uart_bridge.h"
 
 #include "components/DAP/include/gpio_op.h"
@@ -15,6 +17,7 @@
 #include "esp_system.h"
 #include "esp_wifi.h"
 #include "esp_log.h"
+#include "nvs.h"
 
 #include "lwip/ip4_addr.h"
 #include "lwip/ip6_addr.h"
@@ -43,6 +46,15 @@
 
 static EventGroupHandle_t wifi_event_group;
 static int ssid_index = 0;
+static volatile bool s_wifi_started = false;
+static char s_current_ip[24] = "disconnected";
+static char s_active_ssid[33] = "";
+static bool s_active_has_pass = false;
+static bool s_active_from_nvs = false;
+
+#define WIFI_NVS_NAMESPACE "wifi_cfg"
+#define WIFI_NVS_KEY_SSID  "ssid"
+#define WIFI_NVS_KEY_PASS  "pass"
 
 const int IPV4_GOTIP_BIT = BIT0;
 #ifdef CONFIG_EXAMPLE_IPV6
@@ -120,6 +132,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
         wifi_event_sta_disconnected_t *disconnected = (wifi_event_sta_disconnected_t *)event_data;
 
         GPIO_SET_LEVEL_LOW(PIN_LED_WIFI_STATUS);
+        snprintf(s_current_ip, sizeof(s_current_ip), "disconnected");
         os_printf("Disconnect reason : %d\r\n", (int)disconnected->reason);
 
         ssid_change();
@@ -144,6 +157,7 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base,
         xEventGroupSetBits(wifi_event_group, IPV4_GOTIP_BIT);
         char ip_str[16] = {0};
         esp_ip4addr_ntoa(&event->ip_info.ip, ip_str, sizeof(ip_str));
+        snprintf(s_current_ip, sizeof(s_current_ip), "%s", ip_str);
         os_printf("SYSTEM EVENT STA GOT IP : %s\r\n", ip_str);
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_GOT_IP6) {
 #ifdef CONFIG_EXAMPLE_IPV6
@@ -161,11 +175,109 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base,
 
 #endif /* CONFIG_IDF_TARGET_ESP8266 */
 
-static void ssid_change() {
-    if (ssid_index > WIFI_LIST_SIZE - 1) {
-        ssid_index = 0;
+bool wifi_nvs_get(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
+{
+    nvs_handle_t h;
+    if (nvs_open(WIFI_NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
+        return false;
     }
+    size_t slen = ssid_len;
+    esp_err_t err = nvs_get_str(h, WIFI_NVS_KEY_SSID, ssid, &slen);
+    if (err != ESP_OK || ssid[0] == '\0') {
+        nvs_close(h);
+        return false;
+    }
+    if (pass && pass_len > 0) {
+        size_t plen = pass_len;
+        if (nvs_get_str(h, WIFI_NVS_KEY_PASS, pass, &plen) != ESP_OK) {
+            pass[0] = '\0';
+        }
+    }
+    nvs_close(h);
+    return true;
+}
 
+esp_err_t wifi_nvs_set(const char *ssid, const char *pass)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_set_str(h, WIFI_NVS_KEY_SSID, ssid);
+    if (err == ESP_OK) {
+        err = nvs_set_str(h, WIFI_NVS_KEY_PASS, pass ? pass : "");
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    if (s_wifi_started) {
+        /* Apply immediately so an unconfigured board waiting in wait_for_ip()
+         * connects right away without needing a reboot. */
+        wifi_config_t wifi_config = {0};
+        snprintf((char *)wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid),
+                 "%s", ssid);
+        if (pass) {
+            snprintf((char *)wifi_config.sta.password,
+                     sizeof(wifi_config.sta.password), "%s", pass);
+        }
+        snprintf(s_active_ssid, sizeof(s_active_ssid), "%s", ssid);
+        s_active_has_pass = (pass && pass[0] != '\0');
+        s_active_from_nvs = true;
+        (void)esp_wifi_disconnect();
+        (void)esp_wifi_set_config(WIFI_STA_IF, &wifi_config);
+        (void)esp_wifi_connect();
+    }
+    return ESP_OK;
+}
+
+esp_err_t wifi_nvs_clear(void)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        return ESP_OK;
+    }
+    if (err != ESP_OK) {
+        return err;
+    }
+    (void)nvs_erase_key(h, WIFI_NVS_KEY_SSID);
+    (void)nvs_erase_key(h, WIFI_NVS_KEY_PASS);
+    err = nvs_commit(h);
+    nvs_close(h);
+    s_active_from_nvs = false;
+    return err;
+}
+
+void wifi_get_status(char *ssid_out, size_t ssid_len,
+                     bool *has_pass_out, bool *from_nvs_out,
+                     char *ip_out, size_t ip_len)
+{
+    char nvs_ssid[33] = {0};
+    char nvs_pass[65] = {0};
+    if (wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
+        if (ssid_out && ssid_len) {
+            snprintf(ssid_out, ssid_len, "%s", nvs_ssid);
+        }
+        if (has_pass_out) *has_pass_out = (nvs_pass[0] != '\0');
+        if (from_nvs_out) *from_nvs_out = true;
+    } else {
+        if (ssid_out && ssid_len) {
+            snprintf(ssid_out, ssid_len, "%s", s_active_ssid);
+        }
+        if (has_pass_out) *has_pass_out = s_active_has_pass;
+        if (from_nvs_out) *from_nvs_out = s_active_from_nvs;
+    }
+    if (ip_out && ip_len) {
+        snprintf(ip_out, ip_len, "%s", s_current_ip);
+    }
+}
+
+static void ssid_change() {
     wifi_config_t wifi_config = {
         .sta = {
             .ssid = "",
@@ -173,9 +285,31 @@ static void ssid_change() {
         },
     };
 
-    strcpy((char *)wifi_config.sta.ssid, wifi_list[ssid_index].ssid);
-    strcpy((char *)wifi_config.sta.password, wifi_list[ssid_index].password);
-    ssid_index++;
+    char nvs_ssid[33] = {0};
+    char nvs_pass[65] = {0};
+    if (wifi_nvs_get(nvs_ssid, sizeof(nvs_ssid), nvs_pass, sizeof(nvs_pass))) {
+        snprintf((char *)wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid),
+                 "%s", nvs_ssid);
+        snprintf((char *)wifi_config.sta.password,
+                 sizeof(wifi_config.sta.password), "%s", nvs_pass);
+        snprintf(s_active_ssid, sizeof(s_active_ssid), "%s", nvs_ssid);
+        s_active_has_pass = (nvs_pass[0] != '\0');
+        s_active_from_nvs = true;
+    } else {
+        if (ssid_index > WIFI_LIST_SIZE - 1) {
+            ssid_index = 0;
+        }
+        snprintf((char *)wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid),
+                 "%s", wifi_list[ssid_index].ssid);
+        snprintf((char *)wifi_config.sta.password,
+                 sizeof(wifi_config.sta.password), "%s",
+                 wifi_list[ssid_index].password);
+        snprintf(s_active_ssid, sizeof(s_active_ssid), "%s",
+                 wifi_list[ssid_index].ssid);
+        s_active_has_pass = (wifi_list[ssid_index].password[0] != '\0');
+        s_active_from_nvs = false;
+        ssid_index++;
+    }
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_STA_IF, &wifi_config));
 }
 
@@ -246,7 +380,7 @@ void wifi_init(void) {
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ssid_change();
     ESP_ERROR_CHECK(esp_wifi_start());
-
+    s_wifi_started = true;
 
     wait_for_ip();
 }
